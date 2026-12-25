@@ -6,4 +6,4 @@ const c=await b.newContext(Object.assign({viewport:{width:390,height:844},device
 return {b,c,p,url:'http://localhost:'+port+'/',ende:async()=>{await b.close();srv.close()}}};
 
 // Wohnort ohne Netz setzen: Moringen mit den alten Zielen
-module.exports.heim=p=>p.evaluate(()=>{document.getElementById('ort').classList.remove('on');document.getElementById('ort').innerHTML='';G.heim=Object.assign({},ALT_HEIM);G.map.orte=ALT_ORTE.slice();initMapState();save();MapView.neuerOrt();UI.refreshAll();Tutorial.start()});
+module.exports.heim=p=>p.evaluate(()=>{document.getElementById('ort').classList.remove('on');[...document.getElementById('ort').parentNode.children].forEach(e=>e.inert=false);document.getElementById('ort').innerHTML='';G.heim=Object.assign({},ALT_HEIM);G.map.orte=ALT_ORTE.slice();initMapState();save();MapView.neuerOrt();UI.refreshAll();Tutorial.start()});

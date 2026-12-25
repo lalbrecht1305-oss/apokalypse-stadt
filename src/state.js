@@ -34,7 +34,7 @@ function importSave(t) { try { t = t.trim(); if (!t.startsWith('APO1:')) return 
 const goalAreasOf = h => Math.min(3, (h.done || []).length);
 function save() { G.ts = Date.now(); if (typeof Cloud !== 'undefined') Cloud.geaendert(); const txt = JSON.stringify(G); try { localStorage.setItem(SAVE_KEY, txt); } catch (e) { /* kein Speicher verfügbar */ } if (typeof Geraet !== 'undefined') Geraet.sichern(txt); }
 function load() {
-  try { const raw = localStorage.getItem(SAVE_KEY); if (raw) { const s = JSON.parse(raw); if (s && s.v === 1) { s.history = s.history || []; s.pass = s.pass || { claimed: [] }; s.settings = Object.assign({ zeit: 'echt', grafik: 'auto' }, s.settings); s.today = Object.assign(freshToday(), s.today); s.map.seen = s.map.seen || []; s.map.stufe = s.map.stufe || 0; s.travel = Object.assign(newTravel(), s.travel); s.deko = s.deko || []; s.urlaub = s.urlaub || { an: false, rest: 5 }; s.echt = s.echt || { an: false, datum: null }; if (!s.kal) { s.kal = {}; s.history.forEach(h => { s.kal[h.day] = goalAreasOf(h); }); } s.timer = s.timer || null; s.gang = s.gang || null; s.notizen = s.notizen || []; s.ts = s.ts || 1; umziehen(s); umlandSetzen(s.umland); return s; } } } catch (e) { }
+  try { const raw = localStorage.getItem(SAVE_KEY); if (raw) { const s = JSON.parse(raw); if (s && s.v === 1) { s.history = s.history || []; s.pass = s.pass || { claimed: [] }; s.settings = Object.assign({ zeit: 'echt', grafik: 'auto' }, s.settings); s.today = Object.assign(freshToday(), s.today); s.map.seen = s.map.seen || []; s.map.stufe = s.map.stufe || 0; s.travel = Object.assign(newTravel(), s.travel); s.deko = s.deko || []; s.urlaub = s.urlaub || { an: false, rest: 5 }; s.echt = s.echt || { an: false, datum: null }; if (!s.kal) { s.kal = {}; s.history.forEach(h => { s.kal[h.day] = goalAreasOf(h); }); } s.timer = s.timer || null; s.gang = s.gang || null; s.notizen = s.notizen || []; s.ts = s.ts || 1; umziehen(s); ohneTabu(s.map); umlandSetzen(s.umland); return s; } } } catch (e) { }
   return null;
 }
 // Alter Stand aus Version 1 bis 3: Moringen als Wohnort eintragen, Ziele und aufgedeckte Karte übernehmen
@@ -114,6 +114,9 @@ function goalCount(today) { return goalAreas(today).counted.length; }
 
 function bLevel(id) { return G.b[id].level; }
 function isActive(id) { return G.day - G.b[id].lastDay <= activeWindow(id); }
+// Gedenkorte und Trauerorte sind kein Spielplatz
+const TABU = /\bKZ\b|KZ-|gedenk|mahnmal|ehrenmal|kriegsgr|gefallen|stolperstein|holocaust|friedhof|friedwald|bestatt|krematori|hospiz|synagoge|jüdisch|\bopfer/i;
+function ohneTabu(m) { ['orte', 'funk', 'fund'].forEach(k => { if (m[k]) m[k] = m[k].filter(p => !TABU.test(p.n || p.poi || '')); }); }
 function graceDays(id) { return graceBase(id, G.b[id].level) + (G.schutz >= 50 ? 1 : 0); }
 function daysSince(id) { return G.day - G.b[id].lastDay; }
 function hasSurv(id) { return G.surv[id] && G.surv[id].rescued; }
@@ -225,18 +228,19 @@ function advanceDay() {
   const frei = G.urlaub.an && !goalOk; if (!frei) G.streak = goalOk ? G.streak + 1 : 0;
   if (frei) ev.push({ k: 'info', ic: 'schutz', t: 'Urlaubsschild: Nichts verfällt, deine Serie bleibt.' }); else ev.push(goalOk ? { g: 'ziel', k: 'good', t: 'Tagesziel geschafft. Serie: ' + G.streak + (G.streak === 1 ? ' Tag' : ' Tage') } : { g: 'ziel', k: 'bad', t: 'Tagesziel verpasst (' + goalN + '/3 Bereiche). Serie zurück auf 0.' });
   G.kal[G.day] = goalN; G.day++;
-  returnExpeditions(ev);
+  returnExpeditions(ev); const heutePflege = G.today.buildings.slice();
   if (frei) { BUILDINGS.forEach(d => { G.b[d.id].lastDay++; }); if (--G.urlaub.rest <= 0) { G.urlaub.an = false; ev.push({ k: 'warn', t: 'Dein Urlaubsschild ist für diese Saison aufgebraucht.' }); } } else G.schutz = Math.max(0, G.schutz - 8);
   if (works('nora')) { G.res.holz += 20; G.res.stein += 20; ev.push({ k: 'good', t: 'Nora hat 20 Holz und 20 Stein gesammelt.' }); }
   BUILDINGS.forEach(def => {
     const bs = G.b[def.id]; if (!bs.built) return;
+    // Tagesziel geschafft: Was heute verwildert wäre, hält einmalig einen Tag länger. Sonst müsste man am Anfang 4 Gebäude pflegen, obwohl 3 Bereiche als guter Tag gelten.
+    if (heutePflege.includes(def.id)) bs.puffer = false; else if (goalOk && !bs.puffer && bs.status !== 'verwildert' && G.day - bs.lastDay === graceDays(def.id) + 1) { bs.lastDay++; bs.puffer = true; }
     const ds = G.day - bs.lastDay, g = graceBase(def.id, bs.level) + (G.schutz >= 50 ? 1 : 0);
     if (ds > g + 1) {
       if (bs.level > 1) { bs.level--; ev.push({ b: def.id, g: 'ab', k: 'bad', t: def.name + ' ist eine Stufe abgerutscht (jetzt Stufe ' + bs.level + ').' }); }
-      else ev.push({ b: def.id, g: 'ab', k: 'bad', t: def.name + ' ist komplett verwildert.' });
       bs.lastDay = G.day - g; bs.status = 'verwildert';
     } else if (ds > g) {
-      if (bs.status !== 'verwildert') ev.push({ g: 'wild', n: def.name, k: 'warn', t: def.name + ' verwildert! Kein Ertrags-Bonus mehr. Morgen rutscht es eine Stufe ab.' });
+      if (bs.status !== 'verwildert') ev.push({ g: 'wild', n: def.name, k: 'warn', t: def.name + ' verwildert! ' + (bs.level > 1 ? 'Kein Ertrags-Bonus mehr. Morgen rutscht es eine Stufe ab.' : 'Eine Aufgabe dort holt es zurück.'), l: bs.level });
       bs.status = 'verwildert';
     } else if (ds === g && ds > 0) {
       ev.push({ g: 'bald', n: def.name, k: 'warn', t: def.name + ' verwildert morgen, wenn du dort nichts machst.' });
@@ -326,8 +330,8 @@ function milestones(pct) { let sch = 0, last = null; while (G.map.stufe < MEILEN
 const WUNSCH = { holz: 25, stein: 25 };
 const WUNSCH_TEXT = { sportplatz: 'Beweg dich heute mal. Danach sieht die Welt anders aus.', bibliothek: 'Ich würde so gern mal wieder Licht in der Bibliothek sehen.', zuhause: 'Bei dir daheim könnte mal wer aufräumen, oder?', stadtmauer: 'Leg das Handy heute mal weg. Die Mauer braucht dich.', lazarett: 'Pass heute auf dich auf. Schlaf, Wasser, frische Luft.', gewaechshaus: 'Iss heute was Ordentliches. Mir zuliebe.', werkstatt: 'Bau oder bastel heute was. Egal was.', funkturm: 'Meld dich heute bei jemandem, der dir wichtig ist.' };
 function rollWish() {
-  const who = SURVIVORS.filter(s => hasSurv(s.id) && !G.surv[s.id].away), r = rng(G.day * 911 + 5); if (!who.length || r() < 0.15) { G.today.wish = null; return; }
-  const sv = who[Math.floor(r() * who.length)], bs = BUILDINGS.filter(b => G.b[b.id].built && b.id !== sv.b), b = bs[Math.floor(r() * bs.length)]; G.today.wish = { sid: sv.id, b: b.id, done: false };
+  const who = SURVIVORS.filter(s => hasSurv(s.id) && !G.surv[s.id].away), r = rng(G.day * 911 + 5), alt = G.wunschAlt; if (!who.length || r() < 0.15) { G.today.wish = null; return; }
+  const sv = who[Math.floor(r() * who.length)], bs = BUILDINGS.filter(b => G.b[b.id].built && b.id !== sv.b && b.id !== alt), b = bs[Math.floor(r() * bs.length)]; if (!b) { G.today.wish = null; return; } G.wunschAlt = b.id; G.today.wish = { sid: sv.id, b: b.id, done: false };
 }
 function openWish() { const w = G.today.wish; return w && !w.done && hasSurv(w.sid) && !G.surv[w.sid].away ? w : null; }
 

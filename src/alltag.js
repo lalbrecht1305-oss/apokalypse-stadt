@@ -55,12 +55,16 @@ const Alltag = (() => {
 
   // ----- Vorschläge: was heute am meisten bringt und am wenigsten Überwindung kostet -----
   function vorschlaege() {
-    const w = openWish(), g = goalAreas(), ehr = g.honest.length > 0;
-    return BUILDINGS.filter(b => G.b[b.id].built && !G.today.buildings.includes(b.id)).map(b => {
-      const left = graceDays(b.id) - daysSince(b.id), wild = G.b[b.id].status === 'verwildert';
-      const t = offers(b.id).filter(t => !taskDoneToday(t.id) && !zuFrueh(t.id) && !(t.pruef === 'ehrlich' && G.today.ehrlich >= MAX_EHRLICH)).map(t => ({ t, p: (t.leicht ? 2 : 0) + (t.pruef !== 'ehrlich' ? 1.5 : ehr ? -3 : 0) - (t.draussen && new Date().getHours() > 19 ? 2 : 0) - (FRUEH.includes(t.id) && new Date().getHours() > 12 ? 4 : 0) })).sort((x, y) => y.p - x.p)[0];
-      return t && { b, t: t.t, p: t.p + (wild ? 8 : left <= 0 ? 5 : left === 1 ? 1 : 0) + (w && w.b === b.id ? 3 : 0), grund: wild ? 'rettet das Gebäude' : left <= 0 ? 'sonst verwildert es morgen' : w && w.b === b.id ? 'Wunsch von ' + S[w.sid].name : '' };
-    }).filter(Boolean).sort((x, y) => y.p - x.p).slice(0, 3);
+    const w = openWish(), g = goalAreas(), h = new Date().getHours(); let ehr = g.honest.length;
+    const l = BUILDINGS.filter(b => G.b[b.id].built && !G.today.buildings.includes(b.id)).map(b => {
+      const st = G.b[b.id], left = graceDays(b.id) - daysSince(b.id), wild = st.status === 'verwildert';
+      const ts = offers(b.id).filter(t => !taskDoneToday(t.id) && !zuFrueh(t.id) && !(t.pruef === 'ehrlich' && G.today.ehrlich >= MAX_EHRLICH)).map(t => ({ t, p: (t.leicht ? 2 : 0) + (t.pruef !== 'ehrlich' ? 1.5 : 0) - (t.draussen && h > 19 ? 2 : 0) - (FRUEH.includes(t.id) && h > 11 ? 4 : 0) })).sort((x, y) => y.p - x.p);
+      return ts.length && { b, ts, p: (wild ? 8 : left <= 0 ? 5 : left === 1 ? 1 : 0) + (w && w.b === b.id ? 3 : 0), grund: wild ? st.level > 1 ? 'rettet die Stufe' : 'holt das Gebäude zurück' : left <= 0 && st.puffer ? 'sonst verwildert es morgen' : w && w.b === b.id ? 'Wunsch von ' + S[w.sid].name : left <= 0 ? 'heute dran' : '' };
+    }).filter(Boolean).sort((x, y) => y.p + y.ts[0].p - x.p - x.ts[0].p), aus = [];
+    // Fürs Tagesziel zählt nur eine Ehrlich-Aufgabe: also höchstens eine vorschlagen, sonst reicht die Liste nicht fürs Ziel
+    l.forEach(x => { if (aus.length > 2) return; const c = ehr ? x.ts.find(q => q.t.pruef !== 'ehrlich') : x.ts[0]; if (!c) return; if (c.t.pruef === 'ehrlich') ehr++; aus.push({ b: x.b, t: c.t, grund: x.grund }); });
+    if (G.today.goalPaid) l.forEach(x => { if (aus.length < 3 && !aus.some(a => a.b === x.b)) aus.push({ b: x.b, t: x.ts[0].t, grund: x.grund }); });
+    return aus;
   }
   function vorschlagHtml() { const v = vorschlaege(); if (!v.length) return ''; return '<div class="card"><h3>' + (G.today.goalPaid ? 'Noch Lust auf mehr?' : 'Am besten jetzt') + '</h3>' + v.map(x => '<button class="task" data-vor="' + x.t.id + '">' + icon(x.b.id) + '<span class="n">' + x.t.name + '<small>' + x.b.name + (x.grund ? ', ' + x.grund : x.t.leicht ? ', <span class="easy">leicht</span>' : '') + '</small></span><span class="rw">' + (x.t.typ === 'fest' ? '' : '<small>ab</small>') + UI.resStr(calcReward(x.t, x.t.typ === 'screen' ? 2 : x.t.min)) + '</span></button>').join('') + '</div>'; }
 

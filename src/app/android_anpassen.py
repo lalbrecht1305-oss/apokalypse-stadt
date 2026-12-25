@@ -40,6 +40,9 @@ g = re.sub(r'versionCode \d+', 'versionCode ' + os.environ.get('NUMMER', '1'), g
 open('android/app/build.gradle', 'w').write(g)
 v = open('android/variables.gradle').read(); v = re.sub(r'minSdkVersion = (\d+)', lambda q: 'minSdkVersion = %d' % max(26, int(q[1])), v); open('android/variables.gradle', 'w').write(v); print(v)
 s = open(A + '/res/values/strings.xml').read(); s = re.sub(r'(<string name="app_name">)[^<]*', r'\1Apo-Stadt', s); open(A + '/res/values/strings.xml', 'w').write(s)
+st = A + '/res/values/styles.xml'; t = open(st).read()
+t = t.replace('<item name="android:background">@null</item>', '<item name="android:background">@null</item>\n        <item name="android:windowBackground">@color/nacht</item>', 1); assert 'nacht' in t
+open(st, 'w').write(t); open(A + '/res/values/nacht.xml', 'w').write('<?xml version="1.0" encoding="utf-8"?>\n<resources><color name="nacht">#0F1A20</color></resources>\n')
 from PIL import Image
 icon = Image.open('src/pwa/icon-512.png').convert('RGBA'); mask = Image.open('src/pwa/icon-maskable-512.png').convert('RGBA')
 for d, k in (('mdpi', 48), ('hdpi', 72), ('xhdpi', 96), ('xxhdpi', 144), ('xxxhdpi', 192)):

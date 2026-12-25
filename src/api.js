@@ -12,7 +12,7 @@ const Api = (() => {
     freunde: {
       modus: 'simuliert', koppeln: async () => { G.friendsLinked = true; save(); return { ok: true }; },
       rangliste(me) { const r = rng(77); return mix(FRIENDS.map(f => f.name), (n, i) => Math.round((FRIENDS[i].base + FRIENDS[i].perDay * (G.day - 1)) * (0.95 + r() * 0.1)), me); },
-      siedlung(me) { const r = rng(78); return mix(SIEDLUNG.members, () => Math.round((180 + r() * 260 + (G.day - 1) * (80 + r() * 160)) * (0.95 + r() * 0.1)), me); },
+      siedlung(me) { const r = rng(78); return mix(SIEDLUNG.members, () => Math.round((240 + r() * 130 + (G.day - 1) * (22 + r() * 60) + (G.day - 1) ** 2 * (1.6 + r() * 2.6)) * (0.95 + r() * 0.1)), me); },
     },
     server: { modus: 'aus', melden: async () => ({ ok: false, grund: 'kein Server' }) }, // sendet später erledigte, geprüfte Aufgaben; der Server rechnet die Punkte selbst
   };

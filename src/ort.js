@@ -2,7 +2,8 @@
 const Ort = (() => {
   const $ = id => document.getElementById(id), esc = s => UI.esc(s); let fertig = null, wahl = null, radius = 1000, zurueck = false, nr = 0;
   const RADIEN = [[500, 'Kurz', 'bis etwa 500 m'], [1000, 'Normal', 'bis etwa 1 km'], [2000, 'Weit', 'bis etwa 2 km']];
-  const huelle = h => { $('ort').classList.add('on'); $('ort').innerHTML = '<div class="oin">' + h + '</div>'; };
+  const hinten = an => [...$('ort').parentNode.children].forEach(e => { if (e.id !== 'ort') e.inert = an; }); // Knöpfe hinter der Ortswahl sperren
+  const huelle = h => { hinten(true); $('ort').classList.add('on'); $('ort').innerHTML = '<div class="oin">' + h + '</div>'; };
   function waehlen(cb, darfZurueck) { fertig = cb; zurueck = !!darfZurueck; wahl = null; radius = G.heim ? laufRadius() : 1000; start(); Geo.ortsliste().catch(() => { }); }
   function start(meldung) {
     huelle('<div class="oic">' + icon('karte') + '</div><h1>Wo wohnst du?</h1><p class="t">Hier entsteht deine Stadt. Die Funksprüche kommen dann aus deiner Nähe, sodass du wirklich hinlaufen kannst.</p>' + (meldung ? UI.ev('warn', meldung, 'info') : '') +
@@ -21,7 +22,7 @@ const Ort = (() => {
       () => start('Das Handy gibt deinen Standort nicht frei. Such deinen Ort einfach unten.'), { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
   }
   function weite() {
-    huelle('<div class="oic">' + icon('schritte') + '</div><h1>' + esc(wahl.name) + '</h1><p class="t">Wie weit läufst du gern für einen Funkspruch? Das ist der einfache Weg.</p>' + RADIEN.map(([m, n, s]) => '<button class="task owahl ' + (m === radius ? 'on' : '') + '" data-r="' + m + '">' + icon('schritte') + '<span class="n">' + n + '<small>' + s + '</small></span>' + icon('haken') + '</button>').join('') + '<button class="btn" id="ook">Hier baue ich auf</button><button class="btn sec2" id="oback">Anderer Ort</button>');
+    huelle('<div class="oic">' + icon('schritte') + '</div><h1>' + esc(wahl.name) + '</h1><p class="t">Wie weit läufst du gern bis zu einem Funkspruch? Gemeint ist nur der Hinweg.</p>' + RADIEN.map(([m, n, s]) => '<button class="task owahl ' + (m === radius ? 'on' : '') + '" data-r="' + m + '">' + icon('schritte') + '<span class="n">' + n + '<small>' + s + '</small></span>' + icon('haken') + '</button>').join('') + '<button class="btn" id="ook">Hier baue ich auf</button><button class="btn sec2" id="oback">Anderer Ort</button>');
     $('ort').querySelectorAll('[data-r]').forEach(b => b.onclick = () => { radius = +b.dataset.r; weite(); }); $('oback').onclick = () => start(); $('ook').onclick = laden;
   }
   async function laden() {
@@ -31,7 +32,7 @@ const Ort = (() => {
     catch (e) { [G.heim, G.umland] = alt; huelle('<div class="oic">' + icon('funk') + '</div><h1>Nur Rauschen</h1><p class="t">' + (e.message === 'leer' ? 'Rund um diesen Punkt finde ich keine passenden Ziele. Nimm den nächsten Ort oder eine größere Entfernung.' : 'Die Kartendaten laden gerade nicht. Schau, ob du online bist, und versuch es nochmal.') + '</p><button class="btn" id="onoch">Nochmal versuchen</button><button class="btn sec2" id="oback">Anderer Ort</button>'); $('onoch').onclick = laden; $('oback').onclick = () => start(); }
   }
   function code() { huelle('<h1>Deine Stadt übernehmen</h1><p class="t">In der alten App unter „Mehr“ auf „Code kopieren“ tippen und hier einfügen.</p><textarea id="svt" placeholder="Code hier einfügen"></textarea><button class="btn" id="svok">Übernehmen</button><button class="btn sec2" id="oback">Zurück</button>'); $('oback').onclick = () => start(); $('svok').onclick = () => { if (!importSave($('svt').value)) return UI.toast('Der Code stimmt nicht. Hast du ihn komplett kopiert?'); G.friendsLinked = false; if (!G.heim) return start('Stadt übernommen. Jetzt fehlt nur noch dein Wohnort.'); MapView.neuerOrt(); UI.refreshAll(); schluss(); UI.toast('Willkommen zurück, Tag ' + G.day); setTimeout(Alltag.pruefen, 900); }; }
-  function schluss() { $('ort').classList.remove('on'); $('ort').innerHTML = ''; const f = fertig; fertig = null; UI.refreshAll(); if (f) f(); }
+  function schluss() { hinten(false); $('ort').classList.remove('on'); $('ort').innerHTML = ''; const f = fertig; fertig = null; UI.refreshAll(); if (f) f(); }
   // Ziele nachholen, wenn sie beim letzten Mal nicht geladen werden konnten
   async function nachladen(laut) { if (!G.heim || G.map.orte.length) return; try { const o = await Geo.orteSuchen(laufRadius()); if (!o.length) throw 0; G.map.orte = o; ersteSignale(); save(); UI.refreshAll(); } catch (e) { if (laut) UI.toast('Nur Rauschen. Bist du online?'); } }
   function hilfe() {
