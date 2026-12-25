@@ -35,15 +35,24 @@ const Focus = (() => {
   function start(t, mins) {
     if (G.timer) return UI.toast('Es läuft schon ein Timer.'); G.timer = { t: t.id, menge: mins, start: Date.now(), end: Date.now() + mins * 6e4, weg: false }; letzter = Date.now(); save(); Sound.play('up'); zeigen(); wachhalten(); Geraet.melde(1, 'Zeit ist um!', t.name + ' geschafft. Hol dir deine Belohnung ab.', G.timer.end);
   }
+  // Android: Handy auf das Spiel festpinnen. Den Code zum Öffnen denkt man sich selbst aus.
+  function sperre(t, mins) {
+    if (G.timer) return UI.toast('Es läuft schon ein Timer.');
+    UI.modal('<h2>Handysperre</h2><p class="t">Denk dir einen Code aus. Bis der Timer um ist, kommst du nur damit an andere Apps.</p><input id="scode" class="scode" type="text" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="4 bis 6 Ziffern" aria-label="Code"><p class="sub" style="margin-top:8px">Tipp: Lass jemand anderen den Code eintippen, dann hält die Sperre wirklich. Android fragt gleich, ob die App angepinnt werden darf. Im Notfall kommst du immer raus: nach oben wischen und halten.</p><button class="btn" id="sok">' + icon('schloss') + 'Sperren und starten</button><button class="btn sec2" id="cancel">Abbrechen</button>');
+    $('cancel').onclick = UI.closeModal; $('sok').onclick = async () => { const c = $('scode').value.trim(); if (!/^\d{4,6}$/.test(c)) return UI.toast('Bitte 4 bis 6 Ziffern.'); try { await Geraet.handy.sperren(); } catch (e) { return UI.toast('Die Sperre ging nicht an.'); } start(t, mins); G.timer.code = c; save(); zeigen(); };
+  }
+  function mitCode(weiter) { // Aufhören nur mit Code
+    if (!G.timer || !G.timer.code) return weiter(); offen = false; UI.modal('<h2>Code eingeben</h2><p class="t">Halt durch, noch ' + fmtT(left()) + '.</p><input id="scode" class="scode" type="text" inputmode="numeric" maxlength="6" autocomplete="off" aria-label="Code"><button class="btn" id="sok">Entsperren</button><button class="btn sec2" id="cancel">Weiter durchhalten</button>'); $('cancel').onclick = zeigen; $('sok').onclick = () => { if (!G.timer || $('scode').value.trim() === G.timer.code) weiter(); else UI.toast('Falscher Code'); };
+  }
   function wachhalten() { try { if (navigator.wakeLock && !document.hidden) navigator.wakeLock.request('screen').then(w => { wach = w; }, () => { }); } catch (e) { } }
-  function schluss() { Geraet.meldeWeg(1); G.timer = null; offen = false; try { wach && wach.release(); } catch (e) { } wach = null; }
+  function schluss() { Geraet.meldeWeg(1); if (G.timer && G.timer.code && Geraet.handy) Geraet.handy.entsperren(); G.timer = null; offen = false; try { wach && wach.release(); } catch (e) { } wach = null; }
   function zeigen() {
     const q = G.timer; if (!q) return; const t = T[q.t], ges = (q.end - q.start) / 1000; offen = true;
     UI.modal('<h2>' + t.name + '</h2><p class="sub">Timer über ' + Math.round(ges / 60) + ' Minuten</p><div class="big" id="ftime" style="font-size:84px;margin:22px 0 12px"></div><div class="meter" style="height:12px"><i id="fbar" style="background:var(--bl)"></i></div>' +
       '<p class="t" style="margin-top:12px">' + (Alltag.an() ? 'Du kannst das Handy sperren und weglegen, der Timer läuft weiter. ' + (Geraet.app ? 'Am Ende bekommst du eine Mitteilung.' : 'Klingeln kann er nur, solange das Spiel offen ist.') : 'Läuft wirklich. Zum Ausprobieren kannst du die Zeit überspringen.') + '</p>' +
       '<button class="btn sec2" id="mclose">Weiterlaufen lassen</button>' + (Alltag.an() ? '' : '<button class="btn sec2" id="fskip">Test: Zeit überspringen</button>') + '<button class="btn red" id="fstop">Aufhören</button>');
     $('mclose').onclick = () => { offen = false; UI.closeModal(); Alltag.chips(); }; if ($('fskip')) $('fskip').onclick = () => { G.timer.end = Date.now(); tick(); };
-    $('fstop').onclick = () => { const m = frueh(); schluss(); save(); Alltag.chips(); if (m) return UI.finishTaskPublic(t.id, m); UI.closeModal(); Sound.play('fail'); UI.toast('Timer beendet, zu kurz für eine Belohnung.'); }; anzeige();
+    $('fstop').onclick = () => mitCode(() => { const m = frueh(); schluss(); save(); Alltag.chips(); if (m) return UI.finishTaskPublic(t.id, m); UI.closeModal(); Sound.play('fail'); UI.toast('Timer beendet, zu kurz für eine Belohnung.'); }); anzeige();
   }
   // Früher aufgehört: Zählt, was schon geschafft ist, wenn die Mindestzeit erreicht ist
   function frueh() { const t = T[G.timer.t], m = Math.min(jetzt(), G.timer.menge); return t.typ === 'mess' && m >= t.min ? Math.floor(m / t.step) * t.step : 0; }
@@ -60,7 +69,7 @@ const Focus = (() => {
     $('fja').onclick = fertig; $('fnein').onclick = () => { schluss(); save(); UI.closeModal(); Alltag.chips(); UI.toast('Ehrlich, stark. Nächstes Mal.'); }; return true;
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && G && G.timer) { wachhalten(); tick(); } });
-  return { start, zeigen, tick, faellig, rest: () => G && G.timer && !Tutorial.active ? fmtT(left()) : '', neuGeladen() { if (G.timer) G.timer.weg = true; }, get running() { return !!(G && G.timer); } };
+  return { start, sperre, zeigen, tick, faellig, rest: () => G && G.timer && !Tutorial.active ? fmtT(left()) : '', neuGeladen() { if (G.timer) G.timer.weg = true; }, get running() { return !!(G && G.timer); } };
 })();
 
 // Wochenrückblick: spielt die gespeicherten Tages-Schnappschüsse als Zeitraffer ab

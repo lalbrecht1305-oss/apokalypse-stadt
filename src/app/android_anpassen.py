@@ -1,0 +1,44 @@
+# Passt das frisch erzeugte Android-Projekt an: Erlaubnisse, eigenes Plugin, Symbol, Name, Version
+import re, os, shutil, glob, sys
+A = 'android/app/src/main'; J = A + '/java/de/apokalypsestadt/app'
+m = open(A + '/AndroidManifest.xml', encoding='utf-8').read()
+if 'xmlns:tools' not in m: m = m.replace('<manifest ', '<manifest xmlns:tools="http://schemas.android.com/tools" ', 1)
+nur = {'READ_STEPS', 'READ_DISTANCE', 'READ_SLEEP', 'READ_FLOORS_CLIMBED', 'READ_EXERCISE'}
+h = open('node_modules/@capgo/capacitor-health/android/src/main/AndroidManifest.xml', encoding='utf-8').read()
+weg = [p for p in re.findall(r'uses-permission android:name="(android\.permission\.health\.[A-Z0-9_]+)"', h) if p.split('.')[-1] not in nur]  # nur fragen, was wir wirklich brauchen
+extra = ['ACCESS_COARSE_LOCATION', 'ACCESS_FINE_LOCATION', 'ACTIVITY_RECOGNITION', 'POST_NOTIFICATIONS', 'SCHEDULE_EXACT_ALARM']
+z = ''.join('    <uses-permission android:name="android.permission.%s" />\n' % p for p in extra if 'permission.' + p not in m)
+z += '    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />\n'
+z += ''.join('    <uses-permission android:name="%s" tools:node="remove" />\n' % p for p in weg)
+z += '    <uses-feature android:name="android.hardware.location.gps" android:required="false" />\n    <queries><intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.HOME" /></intent></queries>\n'
+m = m.replace('</manifest>', z + '</manifest>')
+m = m.replace('android:name=".MainActivity"', 'android:name=".MainActivity"\n            android:screenOrientation="portrait"', 1)
+open(A + '/AndroidManifest.xml', 'w', encoding='utf-8').write(m)
+shutil.copy('src/app/android/Handyzeit.java', J + '/Handyzeit.java')
+open(J + '/MainActivity.java', 'w').write('''package de.apokalypsestadt.app;
+
+import android.os.Bundle;
+import com.getcapacitor.BridgeActivity;
+
+public class MainActivity extends BridgeActivity {
+    @Override
+    public void onCreate(Bundle b) {
+        registerPlugin(Handyzeit.class);
+        super.onCreate(b);
+    }
+}
+''')
+g = open('android/app/build.gradle').read()
+g = re.sub(r'versionCode \d+', 'versionCode ' + os.environ.get('NUMMER', '1'), g); g = re.sub(r'versionName "[^"]+"', 'versionName "4.0"', g)
+open('android/app/build.gradle', 'w').write(g)
+v = open('android/variables.gradle').read(); v = re.sub(r'minSdkVersion = (\d+)', lambda q: 'minSdkVersion = %d' % max(26, int(q[1])), v); open('android/variables.gradle', 'w').write(v); print(v)
+s = open(A + '/res/values/strings.xml').read(); s = re.sub(r'(<string name="app_name">)[^<]*', r'\1Apo-Stadt', s); open(A + '/res/values/strings.xml', 'w').write(s)
+from PIL import Image
+icon = Image.open('src/pwa/icon-512.png').convert('RGBA'); mask = Image.open('src/pwa/icon-maskable-512.png').convert('RGBA')
+for d, k in (('mdpi', 48), ('hdpi', 72), ('xhdpi', 96), ('xxhdpi', 144), ('xxxhdpi', 192)):
+    o = A + '/res/mipmap-' + d; icon.resize((k, k), Image.LANCZOS).save(o + '/ic_launcher.png'); icon.resize((k, k), Image.LANCZOS).save(o + '/ic_launcher_round.png')
+    n = round(k * 108 / 48); mask.resize((n, n), Image.LANCZOS).save(o + '/ic_launcher_foreground.png')
+for f in glob.glob(A + '/res/drawable*/splash.png'):
+    b, h2 = Image.open(f).size; t = Image.new('RGB', (b, h2), '#0f1a20'); q = min(b, h2) // 3; i = icon.resize((q, q), Image.LANCZOS); t.paste(i, ((b - q) // 2, (h2 - q) // 2), i); t.save(f)
+bg = A + '/res/values/ic_launcher_background.xml'
+if os.path.exists(bg): open(bg, 'w').write('<?xml version="1.0" encoding="utf-8"?>\n<resources><color name="ic_launcher_background">#0F1A20</color></resources>\n')

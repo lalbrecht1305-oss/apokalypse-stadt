@@ -44,4 +44,5 @@ import subprocess
 if os.path.exists(os.path.join(P, 'node_modules/@capacitor/core')):
     out('App/index.html', page('<script src="three.js"></script><script src="karte.js"></script><script src="bruecke.js"></script>'))
     for f in ('three.js', 'karte.js', 'orte.json'): shutil.copy(os.path.join(P, 'dist/PWA', f), os.path.join(P, 'dist/App', f))
+    shutil.copy(os.path.join(S, 'app/privacypolicy.html'), os.path.join(P, 'dist/App/privacypolicy.html'))
     subprocess.run([os.path.join(P, 'node_modules/.bin/esbuild'), os.path.join(S, 'app/bruecke.js'), '--bundle', '--minify', '--format=iife', '--target=safari15', '--outfile=' + os.path.join(P, 'dist/App/bruecke.js'), '--log-level=warning'], check=True)
