@@ -82,7 +82,7 @@ const Main = (() => {
     UI.setView('city');
     bindInput(canvas); bindInput(document.getElementById('wc'));
     document.getElementById('loading').classList.add('bye'); setTimeout(() => document.getElementById('loading').remove(), 700); quality();
-    if (!G.heim) Ort.waehlen(() => { if (!G.tutorial.done) Tutorial.start(); }); else if (!G.tutorial.done) Tutorial.start(); if (location.hash === '#fps') fps(true); /* Messanzeige direkt beim Start */ Focus.neuGeladen(); Alltag.init(); Cloud.init();
+    if (!G.heim) Ort.waehlen(() => { if (!G.tutorial.done) Tutorial.start(); }); else if (!G.tutorial.done) Tutorial.start(); if (location.hash === '#fps') fps(true); /* Messanzeige direkt beim Start */ Focus.neuGeladen(); Alltag.init(); Cloud.init(); Netz.init();
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = setTimeout(() => location.reload(), 2500); }); // iPhone wirft die Grafik im Hintergrund manchmal weg
     canvas.addEventListener('webglcontextrestored', () => { clearTimeout(lost); City.touchShadow(); });
     ['pointerdown', 'pointermove', 'touchstart', 'keydown'].forEach(k => window.addEventListener(k, () => { lastIn = performance.now(); }, { passive: true }));

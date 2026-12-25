@@ -14,6 +14,7 @@ z += ''.join('    <uses-permission android:name="%s" tools:node="remove" />\n' %
 z += '    <uses-feature android:name="android.hardware.location.gps" android:required="false" />\n    <queries><intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.HOME" /></intent><intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent><intent><action android:name="android.media.action.IMAGE_CAPTURE" /></intent></queries>\n'
 m = m.replace('</manifest>', z + '</manifest>')
 m = m.replace('android:name=".MainActivity"', 'android:name=".MainActivity"\n            android:screenOrientation="portrait"', 1)
+m = m.replace('</activity>', '    <intent-filter><action android:name="android.intent.action.VIEW" /><category android:name="android.intent.category.DEFAULT" /><category android:name="android.intent.category.BROWSABLE" /><data android:scheme="apostadt" /></intent-filter>\n        </activity>', 1)
 m = m.replace('</application>', '''    <service android:name=".Sperre" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Selbst gestartete Handypause: haelt Videos, soziale Netzwerke und Spiele bis zum Ende des Timers zu" />
         </service>
@@ -67,7 +68,7 @@ public class MainActivity extends BridgeActivity {
 }
 ''')
 g = open('android/app/build.gradle').read()
-g = re.sub(r'versionCode \d+', 'versionCode ' + os.environ.get('NUMMER', '1'), g); g = re.sub(r'versionName "[^"]+"', 'versionName "4.0"', g)
+g = re.sub(r'versionCode \d+', 'versionCode ' + os.environ.get('NUMMER', '1'), g); g = re.sub(r'versionName "[^"]+"', 'versionName "5.0"', g)
 open('android/app/build.gradle', 'w').write(g)
 v = open('android/variables.gradle').read(); v = re.sub(r'minSdkVersion = (\d+)', lambda q: 'minSdkVersion = %d' % max(26, int(q[1])), v); open('android/variables.gradle', 'w').write(v); print(v)
 s = open(A + '/res/values/strings.xml').read(); s = re.sub(r'(<string name="app_name">)[^<]*', r'\1Apo-Stadt', s); open(A + '/res/values/strings.xml', 'w').write(s)

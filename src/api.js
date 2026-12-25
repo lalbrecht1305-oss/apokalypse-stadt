@@ -10,7 +10,7 @@ const Api = (() => {
     messung: { modus: 'simuliert', pruefen: async (t, menge) => { await warte(1300); return { ok: true, menge, quelle: t.via }; } },
     foto: { modus: 'simuliert', pruefen: async (t, menge) => { await warte(1700); return { ok: true, menge, sicherheit: 0.9 }; } },
     freunde: {
-      modus: 'simuliert', koppeln: async () => { G.friendsLinked = true; save(); return { ok: true }; },
+      modus: 'simuliert', koppeln: async () => ({ ok: true }),
       rangliste(me) { const r = rng(77); return mix(FRIENDS.map(f => f.name), (n, i) => Math.round((FRIENDS[i].base + FRIENDS[i].perDay * (G.day - 1)) * (0.95 + r() * 0.1)), me); },
       siedlung(me) { const r = rng(78); return mix(SIEDLUNG.members, () => Math.round((240 + r() * 130 + (G.day - 1) * (22 + r() * 60) + (G.day - 1) ** 2 * (1.6 + r() * 2.6)) * (0.95 + r() * 0.1)), me); },
     },

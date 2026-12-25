@@ -44,7 +44,7 @@ jobs:
         run: |
           set -o pipefail
           if [ -d ios/App/App.xcworkspace ]; then W="-workspace ios/App/App.xcworkspace"; else W="-project ios/App/App.xcodeproj"; fi
-          xcodebuild $W -scheme App -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" MARKETING_VERSION=4.0 CURRENT_PROJECT_VERSION=${{ github.run_number }} build > bau.log 2>&1 || { grep -n "error:" bau.log | head -30; tail -40 bau.log; exit 1; }
+          xcodebuild $W -scheme App -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" MARKETING_VERSION=5.0 CURRENT_PROJECT_VERSION=${{ github.run_number }} build > bau.log 2>&1 || { grep -n "error:" bau.log | head -30; tail -40 bau.log; exit 1; }
           tail -3 bau.log
       - name: Einpacken
         if: steps.da.outputs.fertig != '1'

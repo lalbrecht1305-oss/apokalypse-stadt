@@ -40,6 +40,10 @@ jobs:
           xcrun simctl privacy $U grant location de.apokalypsestadt.app; xcrun simctl privacy $U grant motion de.apokalypsestadt.app || true
           xcrun simctl launch --console-pty $U de.apokalypsestadt.app > app.log 2>&1 &
           mkdir -p b; for i in 1 2 3 4 5 6 7 8 9 10 11 12; do sleep 25; xcrun simctl io $U screenshot b/$i.png || true; done
+          for i in $(seq 40); do grep -q "warte auf Link" app.log && break; sleep 10; done; sleep 5
+          S=https://apokalypse-stadt.lalbrecht1305.workers.dev; R=$(curl -s -X POST $S/neu -d '{"name":"TestA"}'); C=$(echo "$R" | python3 -c "import json,sys;print(json.load(sys.stdin)['code'])"); K=$(echo "$R" | python3 -c "import json,sys;print(json.load(sys.stdin)['key'])")
+          xcrun simctl openurl $U "apostadt://e/$C"; for i in 20 21 22 23 24 25 26; do sleep 10; xcrun simctl io $U screenshot b/$i.png || true; done
+          curl -s -X POST $S/loeschen -d "{\"key\":\"$K\"}"
           tail -60 app.log; zip -qr Simulator.zip b app.log
       - name: Bereitstellen
         env: { GH_TOKEN: '${{ github.token }}' }

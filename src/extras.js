@@ -145,7 +145,7 @@ const Pass = (() => {
   return { html, claim, level, open };
 })();
 
-// Freunde besuchen: zeigt eine (in der Testversion erfundene) Stadt eines Mitspielers
+// Freunde besuchen: zeigt die echte Stadt eines Freundes oder die erfundene eines Übungs-Mitspielers
 const Visit = (() => {
   let on = false;
   const $ = id => document.getElementById(id);
@@ -160,17 +160,24 @@ const Visit = (() => {
     SURVIVORS.forEach(s => { const res = r() < 0.5; surv[s.id] = { rescued: res, house: res && r() < 0.8, unhappy: 0 }; });
     return { b, surv, schutz: Math.round(20 + r() * 70), deko: DEKO.filter(() => r() < Math.min(0.6, G.day / 40)).map(d => d.id) };
   }
-  function show(name) {
+  // Echte Stadt vom Server, nur bekannte Gebäude und Leute übernehmen
+  function echt(s) {
+    const b = {}, surv = {}, zb = (s && s.b) || {}, zl = (s && s.l) || {};
+    BUILDINGS.forEach(d => { const x = Array.isArray(zb[d.id]) ? zb[d.id] : [d.start ? 1 : 0, 1, 0]; b[d.id] = { built: !!x[0], level: Math.min(MAX_LEVEL, Math.max(1, Math.round(+x[1] || 1))), status: x[2] ? 'verwildert' : 'ok', lastDay: x[2] ? G.day - 4 : G.day }; });
+    SURVIVORS.forEach(d => { const x = zl[d.id] === undefined && d.id === 'rosa' ? 1 : +zl[d.id] || 0; surv[d.id] = { rescued: x > 0, house: x > 1, unhappy: 0 }; });
+    return { b, surv, schutz: Math.min(100, Math.max(0, Math.round(+(s && s.schutz) || 0))), deko: DEKO.map(d => d.id).filter(i => Array.isArray(s && s.deko) && s.deko.includes(i)) };
+  }
+  function show(name, freund) {
     if (on) return; on = true;
     UI.setView('city'); UI.closeSheet();
-    const f = fake(name), real = G;
-    G = Object.assign(JSON.parse(JSON.stringify(real)), { b: f.b, surv: f.surv, schutz: f.schutz, deko: f.deko, today: { done: [], buildings: [], ehrlich: 0, walked: 0, goalPaid: false } });
+    const f = freund ? echt(freund.stadt) : fake(name), real = G;
+    G = Object.assign(JSON.parse(JSON.stringify(real)), { b: f.b, surv: f.surv, heim: Object.assign({}, real.heim, { name: name, kreis: '' }), schutz: f.schutz, deko: f.deko, today: { done: [], buildings: [], ehrlich: 0, walked: 0, goalPaid: false } });
     City.refresh(); G = real;
     ['top', 'goal', 'nav', 'citytools'].forEach(id => $(id).style.visibility = 'hidden');
     const ov = document.createElement('div'); ov.id = 'visit';
     let lv = 0; BUILDINGS.forEach(d => { if (f.b[d.id].built) lv += f.b[d.id].level; });
     const wild = BUILDINGS.filter(d => f.b[d.id].built && f.b[d.id].status === 'verwildert').map(d => d.name);
-    ov.innerHTML = '<div class="vbar"><b>Stadt von ' + name + '</b><span>' + lv + ' Gebäudestufen, ' + f.schutz + ' % Schutz' + (wild.length ? '. Verwildert: ' + wild.join(', ') : '') + '</span><button class="btn sec2" id="vback">Zurück zu deiner Stadt</button></div>';
+    ov.innerHTML = '<div class="vbar"><b>Stadt von ' + UI.esc(name) + '</b><span>' + lv + ' Gebäudestufen, ' + (freund ? UI.fmt(freund.punkte) + ' Punkte, ' : '') + f.schutz + ' % Schutz' + (wild.length ? '. Verwildert: ' + wild.join(', ') : '') + '</span><button class="btn sec2" id="vback">Zurück zu deiner Stadt</button></div>';
     $('app').appendChild(ov); City.showLabels(false); City.spin(true); Sound.play('tap');
     $('vback').onclick = back;
   }

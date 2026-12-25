@@ -6,6 +6,8 @@ import { Preferences } from '@capacitor/preferences';
 import { CapacitorPedometer as Pedometer } from '@capgo/capacitor-pedometer';
 import { Health } from '@capgo/capacitor-health';
 import { registerPlugin } from '@capacitor/core';
+import { App } from '@capacitor/app';
+import { Share } from '@capacitor/share';
 
 const ios = Capacitor.getPlatform() === 'ios', android = Capacitor.getPlatform() === 'android', KEY = 'apokalypse-stadt-test-v1';
 const Handyzeit = registerPlugin('Handyzeit'); // eigenes Android-Plugin: Bildschirmzeit und Sperre
@@ -57,4 +59,6 @@ const Meldung = {
 // Sicherheitskopie außerhalb des Browser-Speichers, falls das System den mal leert
 const Kopie = { t: 0, sichern(txt) { clearTimeout(Kopie.t); Kopie.t = setTimeout(() => { Preferences.set({ key: KEY, value: txt }).catch(() => { }); }, 1500); }, async holen() { try { if (localStorage.getItem(KEY)) return; const r = await mitFrist(Preferences.get({ key: KEY }), 3000); if (r.value) localStorage.setItem(KEY, r.value); } catch (e) { } } };
 try { healthJa = localStorage.getItem('apo-health') === '1'; } catch (e) { }
-window.Bruecke = { ios, android, quelle, werte, gesundheit, Meldung, Kopie, Handyzeit, get health() { return healthJa; }, schrittErlaubnis };
+// Einladungs-Links apostadt://e/CODE, auch wenn die App erst dadurch startet
+const links = f => { let alt = ''; const n = u => { if (u && u !== alt && /^apostadt:/i.test(u)) { alt = u; setTimeout(() => { alt = ''; }, 5000); f(u); } }; App.addListener('appUrlOpen', e => n(e && e.url)); App.getLaunchUrl().then(r => { let schon = ''; try { schon = sessionStorage.getItem('apo-link') || ''; } catch (e) { } if (r && r.url && r.url !== schon) { try { sessionStorage.setItem('apo-link', r.url); } catch (e) { } n(r.url); } }).catch(() => { }); };
+window.Bruecke = { links, teilen: d => Share.share({ title: d.title, text: d.text, url: d.url, dialogTitle: 'Link verschicken' }), ios, android, quelle, werte, gesundheit, Meldung, Kopie, Handyzeit, get health() { return healthJa; }, schrittErlaubnis };

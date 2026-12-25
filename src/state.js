@@ -18,7 +18,7 @@ function newState() {
     b: {}, surv: {}, today: null, streak: 0, verifiedPoints: 0,
     heim: null, umland: null,
     map: { px: 0, pz: 0, nebel: {}, orte: [], funk: [], fund: [], fundWeek: -1, funkSeq: 0, seen: [], stufe: 0 }, travel: newTravel(), deko: [], urlaub: { an: false, rest: 5 },
-    tutorial: { done: false }, friendsLinked: false, log: [], stats: { tasks: 0, walked: 0 },
+    tutorial: { done: false }, netz: null, tipps: {}, log: [], stats: { tasks: 0, walked: 0 },
     echt: { an: false, datum: null }, kal: {}, timer: null, gang: null, notizen: [], ts: 0, history: [], pass: { claimed: [] }, muted: false, settings: { zeit: 'echt', grafik: 'auto' },
   };
   BUILDINGS.forEach(b => { s.b[b.id] = { built: !!b.start, level: 1, lastDay: 1, status: 'ok' }; });
@@ -30,9 +30,9 @@ function newTravel() { return { at: null, to: null, done: 0, visited: [], km: 0 
 function freshToday() { return { done: [], buildings: [], ehrlich: 0, walked: 0, goalPaid: false }; }
 
 function exportSave() { return 'APO1:' + btoa(unescape(encodeURIComponent(JSON.stringify(G)))); }
-function importSave(t) { try { t = t.trim(); if (!t.startsWith('APO1:')) return false; const s = JSON.parse(decodeURIComponent(escape(atob(t.slice(5).replace(/\s/g, ''))))); if (!s || s.v !== 1 || !s.b || !s.res || !s.surv || !s.map) return false; localStorage.setItem(SAVE_KEY, JSON.stringify(s)); const l = load(); if (!l) return false; G = l; Nebel.bin.clear(); return true; } catch (e) { return false; } }
+function importSave(t) { try { t = t.trim(); if (!t.startsWith('APO1:')) return false; const s = JSON.parse(decodeURIComponent(escape(atob(t.slice(5).replace(/\s/g, ''))))); if (!s || s.v !== 1 || !s.b || !s.res || !s.surv || !s.map) return false; if (!s.netz && G && G.netz) s.netz = G.netz; localStorage.setItem(SAVE_KEY, JSON.stringify(s)); const l = load(); if (!l) return false; G = l; Nebel.bin.clear(); return true; } catch (e) { return false; } }
 const goalAreasOf = h => Math.min(3, (h.done || []).length);
-function save() { G.ts = Date.now(); if (typeof Cloud !== 'undefined') Cloud.geaendert(); const txt = JSON.stringify(G); try { localStorage.setItem(SAVE_KEY, txt); } catch (e) { /* kein Speicher verfügbar */ } if (typeof Geraet !== 'undefined') Geraet.sichern(txt); }
+function save() { G.ts = Date.now(); if (typeof Cloud !== 'undefined') Cloud.geaendert(); if (typeof Netz !== 'undefined') Netz.geaendert(); const txt = JSON.stringify(G); try { localStorage.setItem(SAVE_KEY, txt); } catch (e) { /* kein Speicher verfügbar */ } if (typeof Geraet !== 'undefined') Geraet.sichern(txt); }
 function load() {
   try { const raw = localStorage.getItem(SAVE_KEY); if (raw) { const s = JSON.parse(raw); if (s && s.v === 1) { s.history = s.history || []; s.pass = s.pass || { claimed: [] }; s.settings = Object.assign({ zeit: 'echt', grafik: 'auto' }, s.settings); s.today = Object.assign(freshToday(), s.today); s.map.seen = s.map.seen || []; s.map.stufe = s.map.stufe || 0; s.travel = Object.assign(newTravel(), s.travel); s.deko = s.deko || []; s.urlaub = s.urlaub || { an: false, rest: 5 }; s.echt = s.echt || { an: false, datum: null }; if (!s.kal) { s.kal = {}; s.history.forEach(h => { s.kal[h.day] = goalAreasOf(h); }); } s.timer = s.timer || null; s.gang = s.gang || null; s.notizen = s.notizen || []; s.ts = s.ts || 1; umziehen(s); ohneTabu(s.map); umlandSetzen(s.umland); return s; } } } catch (e) { }
   return null;
@@ -59,7 +59,7 @@ const Nebel = {
   // Wie viel vom Umkreis ist aufgedeckt?
   prozent(lat, lon, r) { const dy = r / 111195, dx = dy / Math.cos(lat * Math.PI / 180); let a = 0, b = 0; for (let j = Math.floor((lat - dy) * Nebel.B); j <= (lat + dy) * Nebel.B; j++) for (let i = Math.floor((lon - dx) * Nebel.L); i <= (lon + dx) * Nebel.L; i++) { const p = ((j + 0.5) / Nebel.B - lat) / dy, q = ((i + 0.5) / Nebel.L - lon) / dx; if (p * p + q * q > 1) continue; a++; if (Nebel.feld(i, j, G.map.nebel)) b++; } return a ? Math.round(b / a * 100) : 0; },
 };
-function resetGame() { const n = (G && G.notizen) || []; try { localStorage.removeItem(SAVE_KEY); } catch (e) { } const h = G && G.heim, o = h && !h.bx ? G.map.orte : [], u = G && G.umland, gps = G && G.echt && G.echt.gps; G = newState(); G.notizen = n; if (h && o.length) { G.heim = h; G.map.orte = o; G.umland = u; G.echt.gps = gps; } Nebel.bin.clear(); initMapState(); save(); }
+function resetGame() { const n = (G && G.notizen) || [], netz = (G && G.netz) || null; try { localStorage.removeItem(SAVE_KEY); } catch (e) { } const h = G && G.heim, o = h && !h.bx ? G.map.orte : [], u = G && G.umland, gps = G && G.echt && G.echt.gps; G = newState(); G.notizen = n; G.netz = netz; if (h && o.length) { G.heim = h; G.map.orte = o; G.umland = u; G.echt.gps = gps; } Nebel.bin.clear(); initMapState(); save(); }
 
 // ----- Wetter (Saison Eiszeit) -----
 function weather(day) {

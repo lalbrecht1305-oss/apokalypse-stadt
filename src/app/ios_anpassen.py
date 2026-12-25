@@ -9,6 +9,7 @@ d.update({
   'NSPhotoLibraryUsageDescription': 'Um ein Foto als Beweis für eine Aufgabe auszuwählen. Es bleibt auf deinem Handy.',
   'NSHealthShareUsageDescription': 'Liest Schritte, Strecke, Stockwerke, Schlaf und Trainings, damit deine Aufgaben von selbst zählen.',
   'NSHealthUpdateUsageDescription': 'Die App schreibt nichts in Health. Apple verlangt diesen Text trotzdem.',
+  'CFBundleURLTypes': [{'CFBundleURLName': 'de.apokalypsestadt.app', 'CFBundleURLSchemes': ['apostadt']}],
   'UIRequiresFullScreen': True, 'UIStatusBarStyle': 'UIStatusBarStyleLightContent', 'UIViewControllerBasedStatusBarAppearance': True,
   'UISupportedInterfaceOrientations': ['UIInterfaceOrientationPortrait'],
 })
