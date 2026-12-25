@@ -241,7 +241,7 @@ const MapView = (() => {
   }
   function schilder(z, m, big, fernS) {
     const used = [], sp = Math.sin(map.getPitch() * Math.PI / 180); labels.forEach(l => {
-      const p = Geo.zuLL(l.obj.position.x, l.obj.position.z), q = map.project([p.lon, p.lat]), hoehe = l.y * (l.cls === 'me' ? big : l.cls === 'basis' ? Math.max(1, m / 1.5) : l.cls === 'poi' ? 1 : fernS) / m * sp, X = q.x, Y = q.y - hoehe; let vis = X > -40 && Y > -10 && X < W + 40 && Y < H + 30; if (vis && l.poi) vis = z > 15.1 && (FU.fogAll.value > 0.5 || seenAt(l.poi.x, l.poi.z)); if (vis && !l.poi && l.cls !== 'basis' && l.cls !== 'me') vis = z > 11.5; if (vis && l.cls === 'fund') vis = z > 13.5;
+      const p = Geo.zuLL(l.obj.position.x, l.obj.position.z), q = map.project([p.lon, p.lat]), hoehe = l.y * (l.cls === 'me' ? big : l.cls === 'basis' ? Math.max(1, m / 1.5) : l.cls === 'poi' ? 1 : fernS) / m * sp, X = q.x, Y = q.y - hoehe; let vis = X > -40 && Y > -10 && X < W + 40 && Y < H + 30; if (vis && l.poi) vis = z > 15.1 && (FU.fogAll.value > 0.5 || seenAt(l.poi.x, l.poi.z)); if (vis && !l.poi && l.cls !== 'basis' && l.cls !== 'me') vis = z > 11.5; if (vis && l.cls === 'fund') vis = z > 13.5; if (vis && l.cls === 'basis') vis = z > 11;
       if (vis && l.poi) { if (used.some(u => Math.abs(u[0] - X) < 84 && Math.abs(u[1] - Y) < 26)) vis = false; } if (vis) used.push([X, Y]); if (l.v !== vis) { l.el.style.display = vis ? '' : 'none'; l.v = vis; } if (vis) l.el.style.transform = 'translate(-50%,-100%) translate(' + X.toFixed(1) + 'px,' + Y.toFixed(1) + 'px)'; });
   }
   function resize(w, h) { W = w; H = h; World.resize(w, h); if (map) map.resize(); }

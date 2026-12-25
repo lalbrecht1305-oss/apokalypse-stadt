@@ -1,6 +1,6 @@
-const fs=require('fs');const c=['defs.js','state.js'].map(f=>fs.readFileSync(__dirname+'/'+f,'utf8')).join('\n');const M=JSON.parse(fs.readFileSync(__dirname+'/moringen.json')),W=JSON.parse(fs.readFileSync(__dirname+'/welt.json'));
-new Function('MAPDATA','WORLD','localStorage','TAGE',c+`
-function run(name,P,seed){const r=rng(seed);G=newState();initMapState();G.surv.rosa.rescued=G.surv.rosa.house=true;let hist=[],goal=0,ups=0,wild=0,builtAll=0,minRes=1e9,lost=0,arr=[],ev=[];
+const fs=require('fs');const c=['defs.js','state.js'].map(f=>fs.readFileSync(__dirname+'/'+f,'utf8')).join('\n');const W=JSON.parse(fs.readFileSync(__dirname+'/welt.json'));
+new Function('WORLD','localStorage','TAGE',c+`
+function run(name,P,seed){const r=rng(seed);G=newState();G.heim=Object.assign({},ALT_HEIM);G.map.orte=ALT_ORTE.slice();initMapState();G.surv.rosa.rescued=G.surv.rosa.house=true;let hist=[],goal=0,ups=0,wild=0,builtAll=0,minRes=1e9,lost=0,arr=[],ev=[];
  for(let d=1;d<=TAGE;d++){const n=P.n(d,r);let done=0;
   // Funksprüche ablaufen
   G.map.funk.slice().forEach(f=>{if(r()<P.lauf){completeTask('karte_lauf',900);rescue(f.id)}});
@@ -27,4 +27,4 @@ run('Faul (0-2 Aufgaben)',{n:(d,r)=>Math.floor(r()*3),lauf:.25,mehr:.5},1);
 run('Normal (3-4)',{n:(d,r)=>3+Math.floor(r()*2),lauf:.6,mehr:1,exp:1},2);
 run('Normal mit Aussetzern',{n:(d,r)=>r()<.25?0:3+Math.floor(r()*2),lauf:.5,mehr:1,exp:1},3);
 run('Fleißig (6-8)',{n:(d,r)=>6+Math.floor(r()*3),lauf:.95,mehr:2,exp:1},4);
-`)(M,W,{setItem(){},getItem(){return null}},42);
+`)(W,{setItem(){},getItem(){return null}},42);

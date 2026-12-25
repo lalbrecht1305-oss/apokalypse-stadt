@@ -58,7 +58,7 @@ const Geo = (() => {
       (t.transportation_name || []).forEach(f => { if (f.typ === 2 && f.p.name) f.g.forEach(l => strassen.push({ n: f.p.name, l: L(l) })); });
       (t.poi || []).forEach(f => { const a = ART[f.p.subclass]; if (!a || f.typ !== 1 || !f.g[0]) return; const u = f.g[0][0], v = f.g[0][1]; if (u < 0 || v < 0 || u >= 1 || v >= 1) return; const n = f.p.name; if (!n && ['bus_stop', 'restaurant', 'cafe', 'supermarket', 'bakery', 'sports_centre', 'artwork', 'guidepost', 'fuel', 'memorial', 'swimming_pool', 'park'].includes(f.p.subclass)) return; if (f.p.subclass === 'christian' && n && !/kirche|kapelle|dom\b|kloster|münster|^st\.|^sankt/i.test(n)) return; if (/zeugen jehovas|königreichssaal/i.test(n || '')) return; roh.push({ n: n || a[1], sub: f.p.subclass, k: a[0], g: a[2], x: q.X(u), z: q.Z(v), eigen: !!n }); });
     });
-    const putz = s => s.replace(/\s+/g, ' ').trim(), rx = new RegExp('^' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[ ,:/-]+', 'i'), D = p => Math.hypot(p.x - B.x, p.z - B.z);
+    const putz = s => s.replace(/^(Stadt|Gemeinde) [^:]{2,30}: /, '').replace(/\s+/g, ' ').trim(), rx = new RegExp('^' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[ ,:/-]+', 'i'), D = p => Math.hypot(p.x - B.x, p.z - B.z);
     const fertig = [], namen = new Set();
     roh.sort((a, b) => b.g - a.g || D(a) - D(b)).forEach(p => {
       const d = D(p); if (d < 120 || d > r) return; let n = putz(p.n);

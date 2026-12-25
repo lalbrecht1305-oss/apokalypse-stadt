@@ -1,0 +1,20 @@
+// Prüft Umzug eines alten Spielstands, Live-Standort, Rettung zu Fuß, Autofahr-Schutz und die Tagesübersicht
+const K=require('./test_kern.js'),fs=require('fs');let bad=0;const ok=(n,v,x)=>{if(!v)bad++;console.log(v?'OK  ':'FEHLER',n,x===undefined?'':JSON.stringify(x))};(async()=>{const {c,p,url,ende}=await K();const shot=n=>process.env.BILDER?p.screenshot({path:process.env.BILDER+'/karte'+n+'.png'}):0,w=ms=>p.waitForTimeout(ms);
+await p.goto(url);await p.waitForFunction(()=>typeof Ort!=='undefined'&&Ort.offen);await w(500);await p.click('#ocode');await p.fill('#svt',fs.readFileSync(__dirname+'/test_alter_stand.txt','utf8'));await p.click('#svok');await w(1800);
+ok('Alter Stand übernommen',await p.evaluate(()=>G.heim.name==='Moringen'&&G.res.holz>=777&&G.b.bibliothek.level===3&&G.echt.an&&!Ort.offen&&!Tutorial.active),await p.evaluate(()=>[G.day,G.res,G.map.funk,G.map.fund.length,Object.keys(G.map.nebel).length,MapView.revealedPct()]));
+for(let i=0;i<3&&await p.$('#modal.open #mclose');i++){console.log('Fenster:',(await p.textContent('#modalbox')).slice(0,120));await p.click('#mclose');await w(700)}
+await p.evaluate(()=>{G.settings.zeit='tag';City.snapTime();G.map.funk=[{id:99,poi:'Liebfrauenkirche',x:88,z:-83,surv:'helga',until:G.day+2}];UI.refreshAll();UI.setView('map')});await w(9000);await shot(1);
+await p.evaluate(()=>MapView.focusPoi('Liebfrauenkirche'));await w(2500);await shot(2);
+// GPS: Start am Stadtplatz, zu Fuß zur Kirche
+const LL=(x,z)=>p.evaluate(([x,z])=>Geo.zuLL(x,z),[x,z]);const geh=async(x,z)=>{const l=await LL(x,z);await c.setGeolocation({latitude:l.lat,longitude:l.lon,accuracy:8})};
+await geh(240,100);await p.click('#tgo');await w(700);await shot(3);await p.click('#mclose');await w(1500);ok('Weg läuft, GPS an',await p.evaluate(()=>!!G.gang&&Lauf.zustand==='an'),await p.evaluate(()=>[Lauf.zustand,G.map.px,G.map.pz]));
+// Laufen simulieren über Lauf.punkt mit eigener Zeit (GPS der Testumgebung kennt kein Tempo)
+await p.evaluate(()=>{Lauf.stop()});const r=await p.evaluate(()=>{const t0=Date.now()-200000;Lauf._neu();let m=0;for(let i=0;i<=110;i++){const f=i/110,l=Geo.zuLL(240+(100-240)*f,100+(-70-100)*f);m+=Lauf.punkt({lat:l.lat,lon:l.lon,acc:7,t:t0+i*1800,schritte:i*3})}return [m,Lauf.zustand,G.gang&&G.gang.fuss]});ok('Weg gezählt',r[0]>180,r);
+await p.evaluate(()=>Lauf.punkt({lat:Lauf.pos.lat,lon:Lauf.pos.lon,acc:7,t:Date.now(),schritte:330}));await w(4000);ok('Helga gerettet, von selbst',await p.evaluate(()=>G.surv.helga.rescued&&!G.gang),(await p.textContent('#modalbox')).slice(0,200));await shot(4);if(await p.$('#modal.open #mclose'))await p.click('#mclose');await w(1200);await shot(5);
+// Auto: Ziel per Auto erreicht zählt nicht
+const a=await p.evaluate(()=>{const f=G.map.fund.find(f=>!f.taken&&zumStadtplatz(f)>300)||G.map.fund[0];const s=Lauf.pos,q=Geo.zuXZ(s.lat,s.lon);const h=G.res.schrott,L=Math.hypot(f.x-q.x,f.z-q.z),n=Math.ceil(L/12);let t=Date.now();for(let i=1;i<=n;i++){const l=Geo.zuLL(q.x+(f.x-q.x)*i/n,q.z+(f.z-q.z)*i/n);Lauf.punkt({lat:l.lat,lon:l.lon,acc:7,t:t+i*1000,schritte:331})}return [f.poi,Math.round(L),Lauf.zustand,MapView.zuFuss(),h,f.id]});await w(3500);ok('Mit dem Auto gibt es nichts',await p.evaluate(a=>!G.map.fund.find(f=>f.id===a[5]).taken&&G.res.schrott===a[4],a),a);await shot(6);
+// Neuer Tag
+await p.evaluate(()=>{Lauf.stop();let e=[];G.b.sportplatz.lastDay=G.day-4;G.b.zuhause.lastDay=G.day-2;e=advanceDay();UI.refreshAll();UI.showDaySummary(e,1)});await w(500);await shot(7);await p.click('.mehrd summary');await w(200);await shot(8);await p.click('#mclose');await w(900);
+await p.click('#nav [data-v=mehr]');await w(500);await shot(9);await p.click('#wohn');await w(400);await shot(10);await p.click('#ozu');
+await p.click('#nav [data-v=map]');await w(500);await p.click('#mw');await w(1500);await shot(11);await p.mouse.click(200,300);await w(300);
+ok('Keine Fehler',!p.fehler.length,p.fehler);console.log(bad?bad+' FEHLER':'ALLES OK');await ende();process.exit(bad?1:0)})().catch(e=>{console.log('ABBRUCH',e.message.slice(0,600));process.exit(1)});
