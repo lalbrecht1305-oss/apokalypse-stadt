@@ -108,7 +108,7 @@ public class Handyzeit extends Plugin {
     }
 
     @PluginMethod
-    public void entsperren(PluginCall call) { Sperre.grund = "spiel"; Sperre.an = false; getContext().stopService(new Intent(getContext(), Sperre.class)); call.resolve(); }
+    public void entsperren(PluginCall call) { Sperre.vergiss(getContext()); Sperre.grund = "spiel"; Sperre.an = false; getContext().stopService(new Intent(getContext(), Sperre.class)); call.resolve(); }
 
     @PluginMethod
     public void notausgang(PluginCall call) {

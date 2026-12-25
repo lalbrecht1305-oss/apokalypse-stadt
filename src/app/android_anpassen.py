@@ -15,6 +15,11 @@ z += '    <uses-feature android:name="android.hardware.location.gps" android:req
 m = m.replace('</manifest>', z + '</manifest>')
 m = m.replace('android:name=".MainActivity"', 'android:name=".MainActivity"\n            android:screenOrientation="portrait"', 1)
 m = m.replace('</activity>', '    <intent-filter><action android:name="android.intent.action.VIEW" /><category android:name="android.intent.category.DEFAULT" /><category android:name="android.intent.category.BROWSABLE" /><data android:scheme="apostadt" /></intent-filter>\n        </activity>', 1)
+# Emoji-Schriften von den Google-Diensten abschalten: Beenden die sich, wuerde Android sonst unsere App samt Handysperre mitnehmen
+m = m.replace('</application>', '''    <provider android:name="androidx.startup.InitializationProvider" android:authorities="${applicationId}.androidx-startup" android:exported="false" tools:node="merge">
+            <meta-data android:name="androidx.emoji2.text.EmojiCompatInitializer" tools:node="remove" />
+        </provider>
+    </application>''')
 m = m.replace('</application>', '''    <service android:name=".Sperre" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Selbst gestartete Handypause: haelt Videos, soziale Netzwerke und Spiele bis zum Ende des Timers zu" />
         </service>
