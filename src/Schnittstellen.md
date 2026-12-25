@@ -51,3 +51,10 @@ Im Alltag-Modus laufen Timer, Fotos und Wege nicht mehr über die nachgestellten
 | Freunde, Server, Konto | nein | nein | nein |
 
 Einhängepunkte im Spiel: `geraet.js` (Funktion `wert(aufgabe)`), Technik in `app/bruecke.js`.
+
+## Nachtrag 25.12.2026 abends (Version 5): Freunde und Server sind gebaut
+- Server: `server/worker.js` (Cloudflare Worker + ein Durable Object mit SQLite, kostenloser Tarif), Adresse https://apokalypse-stadt.lalbrecht1305.workers.dev. Jeder Stand auf `main` wird von selbst veröffentlicht. Prüfen: `node server/test.mjs [Adresse]`.
+- App: `src/netz.js` (`Netz` = einladen, koppeln, Rangliste, besuchen; `Hinweis` = Rosas Erklärungen beim ersten Mal). Test: `src/test_netz_freunde.js`.
+- Einladung: `https://…workers.dev/e/CODE`, öffnet die App über `apostadt://e/CODE` oder die Web-App mit `?e=CODE`. Alternativ Code eintippen.
+- Gespeichert werden Name, Punkte, Spieltag, Aussehen der Stadt, Freundschaften. Kein Wohnort, kein Standort, keine Fotos, keine Messwerte.
+- **Offen:** Punkte kommen vom Handy und werden nicht nachgerechnet, Schummeln geht also. Für den privaten Test ok, vor einer Veröffentlichung ändern.
