@@ -1,7 +1,17 @@
 {
   "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/cli": "^9.2.1",
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/geolocation": "^9.0.1",
+    "@capacitor/ios": "^9.2.1",
+    "@capacitor/local-notifications": "^9.0.1",
+    "@capacitor/preferences": "^9.0.3",
+    "@capgo/capacitor-health": "^9.0.1",
+    "@capgo/capacitor-pedometer": "^9.0.2",
     "@fontsource/barlow": "^5.3.1",
     "@fontsource/barlow-condensed": "^5.3.1",
+    "esbuild": "^0.28.2",
     "maplibre-gl": "^4.7.1",
     "three": "^0.149.0"
   }

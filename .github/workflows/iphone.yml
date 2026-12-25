@@ -1,0 +1,50 @@
+name: iPhone-App bauen
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['src/**', 'package.json', 'capacitor.config.json', '.github/workflows/iphone.yml']
+permissions:
+  contents: write
+concurrency:
+  group: iphone
+  cancel-in-progress: true
+jobs:
+  ipa:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm ci
+      - run: python3 src/bauen.py
+      - name: Projekt erzeugen
+        run: |
+          xcodebuild -version
+          npx cap add ios
+          python3 src/app/ios_anpassen.py
+          npx cap sync ios
+          ls -la ios ios/App
+      - name: Bauen
+        run: |
+          set -o pipefail
+          if [ -d ios/App/App.xcworkspace ]; then W="-workspace ios/App/App.xcworkspace"; else W="-project ios/App/App.xcodeproj"; fi
+          xcodebuild $W -scheme App -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" MARKETING_VERSION=4.0 CURRENT_PROJECT_VERSION=${{ github.run_number }} build > bau.log 2>&1 || { grep -n "error:" bau.log | head -30; tail -40 bau.log; exit 1; }
+          tail -3 bau.log
+      - name: Einpacken
+        run: |
+          A=build/Build/Products/Release-iphoneos/App.app
+          test -d "$A"
+          # Vorlaeufige Unterschrift mit den gewuenschten Rechten. SideStore unterschreibt spaeter mit dem eigenen Apple-Konto.
+          find "$A" -name '*.framework' -o -name '*.dylib' | while read f; do codesign -f -s - "$f"; done
+          codesign -f -s - --entitlements App.entitlements "$A"
+          codesign -d --entitlements - "$A" 2>&1 | head -20
+          mkdir Payload && cp -R "$A" Payload/ && zip -qr Apokalypse-Stadt.ipa Payload
+          ls -la Apokalypse-Stadt.ipa
+          plutil -p "$A/Info.plist" | grep -E "Bundle|Usage|Minimum"
+      - name: Bereitstellen
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release view test >/dev/null 2>&1 || gh release create test --prerelease --title "Testversion" --notes "Private Testversion. Dateien werden bei jeder Aenderung ersetzt."
+          gh release upload test Apokalypse-Stadt.ipa --clobber

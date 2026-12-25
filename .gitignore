@@ -4,3 +4,7 @@ dist/
 .DS_Store
 ios/build/
 android/build/
+App.entitlements
+ios/
+android/
+build/

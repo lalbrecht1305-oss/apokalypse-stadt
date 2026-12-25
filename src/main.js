@@ -129,7 +129,7 @@ const Main = (() => {
   function neu() { MapView.neuerOrt(); UI.refreshAll(); UI.setView('city'); if (!G.heim) Ort.waehlen(() => Tutorial.start()); else Tutorial.start(); }
   return { neu, start, setScene, quality, fps, get fpsOn() { return !!fpsEl; }, get info() { return { pr, avg, det, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; }, get renderer() { return renderer; } };
 })();
-window.addEventListener('load', () => { const go = () => setTimeout(() => Main.start(), 30); document.fonts && document.fonts.load ? Promise.race([Promise.all([document.fonts.load('700 20px BC'), document.fonts.load('600 20px BC')]), new Promise(r => setTimeout(r, 1500))]).then(go, go) : go(); });
+window.addEventListener('load', () => { const go = () => Geraet.holen().then(() => { Geraet.start(); setTimeout(() => Main.start(), 30); }); document.fonts && document.fonts.load ? Promise.race([Promise.all([document.fonts.load('700 20px BC'), document.fonts.load('600 20px BC')]), new Promise(r => setTimeout(r, 1500))]).then(go, go) : go(); });
 
 // App-Installation und Offline-Betrieb (nur in der PWA-Fassung über https oder localhost)
 const Pwa = (() => { let ask = null; const on = !!document.querySelector('link[rel=manifest]'); if (on) { window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); ask = e; if (UI.view === 'mehr') UI.renderView(); }); if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => { }); }

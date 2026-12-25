@@ -33,14 +33,14 @@ const Focus = (() => {
   const fmtT = s => { s = Math.max(0, Math.ceil(s)); return (s >= 3600 ? Math.floor(s / 3600) + ':' : '') + String(Math.floor(s / 60) % 60).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
   const left = () => (G.timer.end - Date.now()) / 1000, jetzt = () => Math.floor((Date.now() - G.timer.start) / 6e4);
   function start(t, mins) {
-    if (G.timer) return UI.toast('Es läuft schon ein Timer.'); G.timer = { t: t.id, menge: mins, start: Date.now(), end: Date.now() + mins * 6e4, weg: false }; letzter = Date.now(); save(); Sound.play('up'); zeigen(); wachhalten();
+    if (G.timer) return UI.toast('Es läuft schon ein Timer.'); G.timer = { t: t.id, menge: mins, start: Date.now(), end: Date.now() + mins * 6e4, weg: false }; letzter = Date.now(); save(); Sound.play('up'); zeigen(); wachhalten(); Geraet.melde(1, 'Zeit ist um!', t.name + ' geschafft. Hol dir deine Belohnung ab.', G.timer.end);
   }
   function wachhalten() { try { if (navigator.wakeLock && !document.hidden) navigator.wakeLock.request('screen').then(w => { wach = w; }, () => { }); } catch (e) { } }
-  function schluss() { G.timer = null; offen = false; try { wach && wach.release(); } catch (e) { } wach = null; }
+  function schluss() { Geraet.meldeWeg(1); G.timer = null; offen = false; try { wach && wach.release(); } catch (e) { } wach = null; }
   function zeigen() {
     const q = G.timer; if (!q) return; const t = T[q.t], ges = (q.end - q.start) / 1000; offen = true;
     UI.modal('<h2>' + t.name + '</h2><p class="sub">Timer über ' + Math.round(ges / 60) + ' Minuten</p><div class="big" id="ftime" style="font-size:84px;margin:22px 0 12px"></div><div class="meter" style="height:12px"><i id="fbar" style="background:var(--bl)"></i></div>' +
-      '<p class="t" style="margin-top:12px">' + (Alltag.an() ? 'Du kannst das Handy sperren und weglegen, der Timer läuft weiter. Klingeln kann er nur, solange das Spiel offen ist.' : 'Läuft wirklich. Zum Ausprobieren kannst du die Zeit überspringen.') + '</p>' +
+      '<p class="t" style="margin-top:12px">' + (Alltag.an() ? 'Du kannst das Handy sperren und weglegen, der Timer läuft weiter. ' + (Geraet.app ? 'Am Ende bekommst du eine Mitteilung.' : 'Klingeln kann er nur, solange das Spiel offen ist.') : 'Läuft wirklich. Zum Ausprobieren kannst du die Zeit überspringen.') + '</p>' +
       '<button class="btn sec2" id="mclose">Weiterlaufen lassen</button>' + (Alltag.an() ? '' : '<button class="btn sec2" id="fskip">Test: Zeit überspringen</button>') + '<button class="btn red" id="fstop">Aufhören</button>');
     $('mclose').onclick = () => { offen = false; UI.closeModal(); Alltag.chips(); }; if ($('fskip')) $('fskip').onclick = () => { G.timer.end = Date.now(); tick(); };
     $('fstop').onclick = () => { const m = frueh(); schluss(); save(); Alltag.chips(); if (m) return UI.finishTaskPublic(t.id, m); UI.closeModal(); Sound.play('fail'); UI.toast('Timer beendet, zu kurz für eine Belohnung.'); }; anzeige();

@@ -17,7 +17,8 @@ const Alltag = (() => {
     G.echt = { an: true, datum: heute(), seit: heute() }; G.gang = null; G.timer = null;
     if (neu) { G.today = freshToday(); rollWish(); }
     save(); UI.refreshAll();
-    UI.modal(UI.hero(icon('sonne'), 'gold') + '<h2>Ab jetzt zählt es in echt</h2><p class="t">Ein neuer Tag beginnt von selbst um Mitternacht. Fang klein an, eine leichte Aufgabe reicht für den Start.</p><button class="btn" id="mclose">Zeig mir, was heute ansteht</button>');
+    UI.modal(UI.hero(icon('sonne'), 'gold') + '<h2>Ab jetzt zählt es in echt</h2><p class="t">Ein neuer Tag beginnt von selbst um Mitternacht. Fang klein an, eine leichte Aufgabe reicht für den Start.</p>' + (Geraet.app ? '<button class="btn sec2" id="stsch">' + icon('schritte') + 'Schritte vom Handy zählen lassen</button>' : '') + '<button class="btn" id="mclose">Zeig mir, was heute ansteht</button>');
+    if ($('stsch')) $('stsch').onclick = () => Geraet.schrittErlaubnis().then(() => Geraet.lesen(true)).then(w => { if ($('stsch')) { $('stsch').disabled = true; $('stsch').textContent = w && w.schritte !== null ? 'Läuft: ' + UI.fmt(w.schritte) + ' Schritte heute' : 'Alles klar'; } });
     $('mclose').onclick = () => { UI.closeModal(); if (UI.view !== 'heute') UI.setView('heute'); setTimeout(pruefen, 500); };
   }
   // Alter Spielstand aus dem Probier-Modus: einmal fragen
@@ -80,11 +81,12 @@ const Alltag = (() => {
 
   // ----- Aufgabe in echt erledigen (Knöpfe im Aufgaben-Fenster) -----
   function aufgabe(t, head, holMenge) {
-    const mins = timerMin(t), fr = zuFrueh(t.id); let b = '';
+    const mins = timerMin(t), fr = zuFrueh(t.id), g = Geraet.wert(t.id), iosHandy = t.b === 'stadtmauer' && !mins && /iPhone|iPad/.test(navigator.userAgent); let b = '';
     if (fr) return { html: UI.ev('warn', 'Geht erst ab ' + fr + ' Uhr, vorher steht dein Ergebnis noch nicht fest.', 'uhr'), bind() { } };
+    if (g) { const gut = g.min ? g.wert >= g.min : g.max ? g.wert < g.max : t.typ === 'mess' ? g.wert >= t.min : true, fehlt = t.typ === 'mess' && !gut ? 'Noch ' + UI.fmt(t.min - g.wert) + ' ' + t.unit + ' bis zur Belohnung.' : g.min && !gut ? 'Das reicht noch nicht ganz.' : g.max && !gut ? 'Heute war es zu oft.' : ''; return { html: UI.ev(gut ? 'good' : 'info', 'Gemessen: ' + g.text + (fehlt ? '. ' + fehlt : ''), 'schritte') + '<button class="btn" id="hand" ' + (gut ? '' : 'disabled') + '>' + icon('haken') + 'Abholen</button>' + (t.typ === 'mess' && gut ? '<p class="sub" style="margin-top:10px">Geht einmal am Tag. Willst du noch mehr laufen, hol es später ab.</p>' : ''), bind() { if ($('hand')) $('hand').onclick = () => UI.finishTaskPublic(t.id, holMenge()); } }; }
     if (t.pruef === 'foto') b = '<label class="btn" id="fotol">' + icon('kamera') + 'Foto machen<input type="file" id="foto" accept="image/*" capture="environment"></label><p class="sub" style="margin-top:10px">Zeig: ' + t.foto + '. Noch prüft keine KI, das Foto ist dein eigener Beweis.</p>';
     else if (mins) b = '<button class="btn" id="tstart">' + icon('uhr') + 'Timer starten</button><button class="btn sec2" id="hand">' + icon('haken') + 'Schon gemacht, eintragen</button>';
-    else b = '<button class="btn" id="hand">' + icon('haken') + (t.typ === 'fest' ? 'Hab ich gemacht' : 'Eintragen') + '</button><p class="sub" style="margin-top:10px">' + (t.typ === 'screen' ? 'Steht am iPhone unter Einstellungen, Bildschirmzeit.' : /Schritt|Health|Training/.test(t.via || '') ? 'Schau in deiner Health- oder Fitness-App nach. Später liest die App das selbst aus.' : 'Später misst das: ' + t.via + '.') + '</p>';
+    else b = '<button class="btn" id="hand">' + icon('haken') + (t.typ === 'fest' ? 'Hab ich gemacht' : 'Eintragen') + '</button><p class="sub" style="margin-top:10px">' + (iosHandy ? 'Trag es ehrlich selbst ein, zu finden unter Einstellungen, Bildschirmzeit. Automatisch geht das auf dem iPhone wegen Apples Regeln noch nicht.' : t.typ === 'screen' ? 'Schau in den Einstellungen unter Bildschirmzeit oder Digitales Wohlbefinden.' : /Schritt|Health|Training/.test(t.via || '') ? 'Schau in deiner Health- oder Fitness-App nach.' : 'Später misst das: ' + t.via + '.') + '</p>';
     return { html: b, bind() {
       if ($('tstart')) $('tstart').onclick = () => Focus.start(t, t.typ === 'fest' ? mins : Math.max(t.min, holMenge()));
       if ($('hand')) $('hand').onclick = () => UI.finishTaskPublic(t.id, holMenge());

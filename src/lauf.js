@@ -33,7 +33,7 @@ const Lauf = (() => {
     if ((tempo > AUTO && weit > 40) || (luecke && v > RENNEN)) autofahrt(p.t); else if (zustand === 'auto' && p.t > autoBis && tempo < GEHEN) zustand = 'an';
     if (d < Math.max(10, p.acc * (sensor === 'an' ? 0.6 : 0.9)) && dt < 600) { melde(); return 0; } // GPS zittert im Stand, das zählt nicht
     let m = 0; const s = schritteGes - anker.s;
-    if (zustand !== 'auto') { if (luecke) m = v <= PAUSE && (G.gang ? dt < 7200 : dt < 180) ? Math.min(d, G.gang ? Math.max(0, (G.gang.m || 0) * 1.3 - (G.gang.fuss || 0)) : 400) : 0; else if (sensor === 'an' && anker.sensor) m = v <= RENNEN ? Math.min(d, s * SCHRITT) : 0; else m = v <= GEHEN + 0.6 ? d : 0; }
+    if (zustand !== 'auto') { if (luecke && p.nativ && anker.sensor) m = Math.min(s * 0.75, dt * RENNEN); /* echter Schrittzähler hat auch bei gesperrtem Handy mitgezählt */ else if (luecke) m = v <= PAUSE && (G.gang ? dt < 7200 : dt < 180) ? Math.min(d, G.gang ? Math.max(0, (G.gang.m || 0) * 1.3 - (G.gang.fuss || 0)) : 400) : 0; else if (sensor === 'an' && anker.sensor) m = v <= RENNEN ? Math.min(d, s * SCHRITT) : 0; else m = v <= GEHEN + 0.6 ? d : 0; }
     // Schritte und Strecke passen nicht zusammen: lieber weniger zählen als eine Autofahrt
     if (!luecke && sensor === 'an' && anker.sensor && d > 60 && s * SCHRITT < d * 0.35) { m = 0; if (tempo > 3.3) autofahrt(p.t); }
     anker = { lat: p.lat, lon: p.lon, t: p.t, s: schritteGes, sensor: sensor === 'an' }; if (G.gang) G.gang.a = { lat: p.lat, lon: p.lon, t: p.t }; m = Math.round(m * 10) / 10;

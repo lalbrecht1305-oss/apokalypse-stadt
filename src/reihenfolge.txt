@@ -5,6 +5,7 @@ icons.js
 gfx.js
 models.js
 city.js
+geraet.js
 geo.js
 lauf.js
 world.js
