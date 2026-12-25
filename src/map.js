@@ -94,10 +94,10 @@ const MapView = (() => {
     const kx = k % KN, ky = Math.floor(k / KN), baum = [], busch = [], wrack = [], wald = T.wald || [];
     if (wald.length) for (let i = 0; i < 420; i++) { const u = (kx + r()) / KN, v = (ky + r()) / KN; if (wald.some(w => inPoly(u, v, w)) && fern(q.X(u), q.Z(v))) baum.push([q.X(u), q.Z(v), 0.7 + r() * 0.7, r() * 6, 0, 0.85 + r() * 0.5]); }
     D.s.forEach(s => { const L = Math.hypot(s[2] - s[0], s[3] - s[1]) || 1, nx = -(s[3] - s[1]) / L, nz = (s[2] - s[0]) / L; for (let d = r() * 26; d < L; d += 24 + r() * 26) { const f = d / L, x = s[0] + (s[2] - s[0]) * f, z = s[1] + (s[3] - s[1]) * f, e = r() < 0.5 ? 1 : -1, w = 4.5 + r() * 4; if (!fern(x, z)) continue; if (r() < 0.62) busch.push([x + nx * w * e, z + nz * w * e, 0.45 + r() * 0.9, r() * 6, 0.4, 0.75]); else if (r() < 0.3) baum.push([x + nx * (w + 4) * e, z + nz * (w + 4) * e, 0.45 + r() * 0.4, r() * 6, 0, 1]); if (s[4] !== 'track' && r() < 0.05) wrack.push([x + nx * 1.5 * e, z + nz * 1.5 * e, 1, -Math.atan2(s[3] - s[1], s[2] - s[0]) + (r() - 0.5) * 0.9, 0.15]); } });
-    inst(baumG, m.baum, baum.slice(0, 520), g); inst(baue.bu, m.busch, busch.slice(0, 260), g); inst(baue.wr, m.wrack, wrack.slice(0, 24), g); return g;
+    inst(baumG, m.baum, baum.slice(0, 520), g); inst(baue.bu, m.busch, busch.slice(0, 260), g); inst(baue.wr, m.wrack, wrack.slice(0, 24), g); g.traverse(o => { o.updateMatrix(); o.matrixAutoUpdate = false; }); g.userData.mitte = [q.X((kx + 0.5) / KN), q.Z((ky + 0.5) / KN), q.s / KN * 0.75 + 20]; return g;
   }
-  let stT = 0; function stueckePflegen(now) {
-    const z = map.getZoom(), an = z > 14.5; stuecke.forEach(s => { if (s.g) s.g.visible = an; }); if (!an) return;
+  const kugel = new THREE.Sphere(), kugelF = new THREE.Frustum(); let stT = 0; function stueckePflegen(now) {
+    const z = map.getZoom(), an = z > 14.5; kugelF.setFromProjectionMatrix(cam.projectionMatrix); stuecke.forEach(s => { if (!s.g) return; const c = s.g.userData.mitte; kugel.center.set(c[0], 8, c[1]); kugel.radius = c[2]; s.g.visible = an && kugelF.intersectsSphere(kugel); }); if (!an) return;
     if (now - stT > 320) {
       stT = now; const c = map.getCenter(), p = Geo.zuXZ(c.lat, c.lng), r = Math.min(900, 330 + mpp() * Math.max(W, H) * 0.55), nah = new Set(); bauliste.length = 0;
       Geo.kachelnUm(p.x, p.z, r).forEach(([x, y]) => { const q = Geo.kachelXZ({ x, y }); for (let k = 0; k < KN * KN; k++) { const mx = q.X((k % KN + 0.5) / KN), mz = q.Z((Math.floor(k / KN) + 0.5) / KN), d = Math.hypot(mx - p.x, mz - p.z); if (d > r + 200) continue; const id = x + '/' + y + '/' + k; nah.add(id); if (!stuecke.has(id)) bauliste.push({ id, x, y, k, d }); } }); bauliste.sort((a, b) => a.d - b.d);
@@ -128,8 +128,8 @@ const MapView = (() => {
   // Die Karte selbst erst laden, wenn sie gebraucht wird
   function starten() {
     if (map || !window.maplibregl) return; const p = Geo.zuLL(G.map.px, G.map.pz);
-    try { map = new maplibregl.Map({ container: 'ml', style: stil(), center: [p.lon, p.lat], zoom: 16.3, pitch: 52, minZoom: 4.7, maxZoom: 18.4, maxPitch: 62, maxBounds: [[2.5, 45.8], [18.5, 56.4]], attributionControl: false, fadeDuration: 150, pixelRatio: Math.min(2, devicePixelRatio || 1), dragRotate: true, antialias: true, localIdeographFontFamily: false }); } catch (e) { fehler = true; panel(); return; }
-    map.on('style.load', () => { map.addLayer({ id: 'apo', type: 'custom', renderingMode: '3d', onAdd(m, gl) { r3 = new THREE.WebGLRenderer({ canvas: m.getCanvas(), context: gl, antialias: true }); r3.autoClear = false; r3.outputEncoding = THREE.sRGBEncoding; r3.toneMapping = THREE.ACESFilmicToneMapping; r3.toneMappingExposure = 1.12; }, render: zeichne3d }, 'strname'); bereit = true; wartet.splice(0).forEach(f => f()); }); map.touchZoomRotate.enable(); map.on('load', () => { geladen = true; fehler = false; panel(); }); map.getCanvas().addEventListener('webglcontextlost', () => setTimeout(() => { if (!document.hidden) location.reload(); }, 1500)); map.on('error', e => { if (window.KARTENFEHLER) console.log('KARTE', e.error && e.error.message); if (!geladen && !fehler) { fehler = true; panel(); } }); map.on('click', e => click(e.point.x, e.point.y)); map.on('dragstart', () => { folgen = false; }); map.on('zoomstart', e => { if (e.originalEvent) { zoomHand = true; } });
+    try { map = new maplibregl.Map({ container: 'ml', style: stil(), center: [p.lon, p.lat], zoom: 16.3, pitch: 52, minZoom: 4.7, maxZoom: 18.4, maxPitch: 62, maxBounds: [[2.5, 45.8], [18.5, 56.4]], attributionControl: false, fadeDuration: 150, pixelRatio: pr, dragRotate: true, antialias: G.settings.grafik === 'hoch', localIdeographFontFamily: false }); } catch (e) { fehler = true; panel(); return; }
+    map.on('style.load', () => { map.addLayer({ id: 'apo', type: 'custom', renderingMode: '3d', onAdd(m, gl) { r3 = new THREE.WebGLRenderer({ canvas: m.getCanvas(), context: gl, antialias: true }); r3.autoClear = false; r3.outputEncoding = THREE.sRGBEncoding; r3.toneMapping = THREE.ACESFilmicToneMapping; r3.toneMappingExposure = 1.12; }, render: zeichne3d }, 'strname'); bereit = true; wartet.splice(0).forEach(f => f()); }); map.touchZoomRotate.enable(); map.on('load', () => { geladen = true; fehler = false; panel(); }); map.getCanvas().addEventListener('webglcontextlost', () => setTimeout(() => { if (!document.hidden) location.reload(); }, 1500)); map.on('error', e => { if (window.KARTENFEHLER) console.log('KARTE', e.error && e.error.message); if (!geladen && !fehler) { fehler = true; panel(); } }); map.on('click', e => click(e.point.x, e.point.y)); map.on('dragstart', () => { folgen = false; }); ['mousedown', 'touchstart', 'wheel', 'move'].forEach(k => map.on(k, () => { angefasst = performance.now(); })); map.on('zoomstart', e => { if (e.originalEvent) { zoomHand = true; } });
     map.on('idle', () => { geladen = true; if (fehler) { fehler = false; panel(); } });
   }
   let zoomHand = false; const mpp = () => map ? 78271.517 * Math.cos(map.getCenter().lat * Math.PI / 180) / 2 ** map.getZoom() : 0.6;
@@ -138,7 +138,7 @@ const MapView = (() => {
   const LM = new THREE.Matrix4(), MM = new THREE.Matrix4();
   function zeichne3d(gl, matrix) {
     if (!r3 || !aktiv) return; const h = Geo.heim(), a = maplibregl.MercatorCoordinate.fromLngLat([h.lon, h.lat], 0), s = a.meterInMercatorCoordinateUnits(); LM.set(s, 0, 0, a.x, 0, 0, s, a.y, 0, s, 0, 0, 0, 0, 0, 1);
-    cam.projectionMatrix.copy(MM.fromArray(matrix).multiply(LM)); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); r3.resetState(); r3.render(scene, cam); r3.resetState();
+    cam.projectionMatrix.copy(MM.fromArray(matrix).multiply(LM)); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); r3.resetState(); r3.render(scene, cam);
   }
 
   // ----- Nebel -----
@@ -227,7 +227,7 @@ const MapView = (() => {
   function leave() { worldOn = false; aktiv = false; $('wc').classList.remove('on'); $('ml').classList.remove('on'); if ($('lauf')) { $('lauf').innerHTML = ''; $('lauf').dataset.h = ''; } deselect(); Lauf.passe(); }
 
   // ----- Jedes Bild -----
-  let nacht = -1; function frame(t, dt, w, h) {
+  let nacht = -1, takt = 0, letztZ = 0, angefasst = 0; function frame(t, dt, w, h) {
     City.tick(t, dt); const L = City.light; if (worldOn) { World.draw(t, dt); return false; } if (!map) return false;
     hemi.color.copy(L.hemi.color); hemi.groundColor.copy(L.hemi.groundColor); hemi.intensity = L.hemi.intensity * 1.1; sun.color.copy(L.sun.color); sun.intensity = L.sun.intensity; sun.position.copy(L.sun.position); FU.uMist.value.setRGB(0.17, 0.23, 0.28).multiplyScalar(1 - L.night * 0.78);
     const z = map.getZoom(); FU.uMistA.value = Math.max(0, Math.min(0.88, (z - 11.6) / 2.6)); ground.material.uniforms.uNah.value = Math.max(0, Math.min(1, (z - 12.5) / 2)); const n = L.night > 0.5 ? 1 : 0; if (n !== nacht && bereit) { nacht = n; ['strname', 'teil', 'dorf', 'kstadt', 'gstadt'].forEach(i => { map.setPaintProperty(i, 'text-color', n ? '#e6eeee' : '#23343a'); map.setPaintProperty(i, 'text-halo-color', n ? 'rgba(12,22,30,.85)' : 'rgba(233,238,236,.85)'); }); }
@@ -235,9 +235,9 @@ const MapView = (() => {
     // Figur gleitet zum Live-Standort
     const dx = G.map.px - ME.x, dz = G.map.pz - ME.z, d = Math.hypot(dx, dz), e = walk ? 1 : 1 - Math.pow(0.08, dt); if (d > 0.6 && !walk || walk) { const b = player.getObjectByName('body'), want = walk ? Math.atan2(walk.x1 - walk.x0, walk.z1 - walk.z0) : Math.atan2(dx, dz); let da = want - b.rotation.y; da = Math.atan2(Math.sin(da), Math.cos(da)); b.rotation.y += da * Math.min(1, dt * 8); } ME.x += dx * e; ME.z += dz * e; ME.gehen += ((d > 1.2 || walk ? 1 : 0) - ME.gehen) * Math.min(1, dt * 6); const sw = Math.sin(t * 11) * ME.gehen; player.userData.legs[0].rotation.x = sw * 0.7; player.userData.legs[1].rotation.x = -sw * 0.7; player.position.set(ME.x, Math.abs(sw) * 0.6, ME.z);
     if (folgen && !target && !map.isMoving() && (walk || Lauf.frisch)) { const p = Geo.zuLL(ME.x, ME.z), c = map.getCenter(); if (Math.abs(c.lat - p.lat) + Math.abs(c.lng - p.lon) > 1e-6) map.jumpTo({ center: [p.lon, p.lat] }); }
-    const m = mpp(), big = Math.max(1, m / 0.55), c = map.getCenter(), cp = Geo.zuXZ(c.lat, c.lng); ground.position.x = cp.x; ground.position.z = cp.z; const gs = Math.max(9000, m * Math.max(W, H) * 5); ground.scale.set(gs, 1, gs); player.scale.setScalar(big); player.getObjectByName('ring').scale.setScalar(1 + Math.sin(t * 3) * 0.12); base.scale.setScalar(Math.max(1, m / 1.5)); base.visible = !!G.heim && z > 11; const fernS = Math.max(1, m / 0.8);
+    const m = mpp(), big = Math.max(1, m / 0.55), c = map.getCenter(), cp = Geo.zuXZ(c.lat, c.lng); ground.position.x = cp.x; ground.position.z = cp.z; const gs = Math.max(9000, m * Math.max(W, H) * 5); ground.scale.set(gs, 1, gs); player.scale.setScalar(big); player.getObjectByName('ring').scale.setScalar(1 + Math.sin(t * 3) * 0.12); base.scale.setScalar(Math.max(1, m / 1.5)); base.visible = !!G.heim && z > 13; const fernS = Math.max(1, m / 0.8);
     lands.forEach(g => { g.visible = z > 14.5 && (FU.fogAll.value > 0.5 || seenAt(g.userData.poi.x, g.userData.poi.z)); }); marks.forEach(q => { q.visible = z > 10.5; q.children.forEach(o => { if (o.userData.pulse) { const k = (t * 0.7) % 1; o.scale.setScalar((1 + k * 1.8) * fernS); o.material.opacity = 0.9 * (1 - k); } else if (o.userData.bob) { o.scale.setScalar(fernS); o.rotation.y = t * 0.8; o.position.y = (1 + Math.sin(t * 2) * 0.8) * fernS; } else o.scale.setScalar(fernS); }); });
-    nebelBild(); stueckePflegen(performance.now()); pruefeZiel(performance.now()); map.triggerRepaint(); schilder(z, m, big, fernS); return false;
+    nebelBild(); stueckePflegen(performance.now()); pruefeZiel(performance.now()); const ruhig = !walk && !map.isMoving() && d < 1 && ME.gehen < 0.05 && Math.abs(z - letztZ) < 0.001 && performance.now() - angefasst > 900; letztZ = z; if (ruhig && ++takt % 3) return false; map.triggerRepaint(); schilder(z, m, big, fernS); return false;
   }
   function schilder(z, m, big, fernS) {
     const used = [], sp = Math.sin(map.getPitch() * Math.PI / 180); labels.forEach(l => {
@@ -245,7 +245,7 @@ const MapView = (() => {
       if (vis && l.poi) { if (used.some(u => Math.abs(u[0] - X) < 84 && Math.abs(u[1] - Y) < 26)) vis = false; } if (vis) used.push([X, Y]); if (l.v !== vis) { l.el.style.display = vis ? '' : 'none'; l.v = vis; } if (vis) l.el.style.transform = 'translate(-50%,-100%) translate(' + X.toFixed(1) + 'px,' + Y.toFixed(1) + 'px)'; });
   }
   function resize(w, h) { W = w; H = h; World.resize(w, h); if (map) map.resize(); }
-  function setPR(v) { if (map && map.setPixelRatio && Math.abs(v - pr) > 0.02) { pr = v; map.setPixelRatio(v); } }
+  function setPR(v) { if (map && map.setPixelRatio && Math.abs(v - pr) > 0.02) { pr = v; map.setPixelRatio(v); } pr = v; }
   function ziehe(z) { const p = Geo.zuLL(G.map.px, G.map.pz), tun = () => map.easeTo({ center: [p.lon, p.lat], zoom: z || 16.3, pitch: 52, duration: 700 }); if (bereit) tun(); else if (map) wartet.push(tun); }
   function center(sofort) { folgen = true; const p = Geo.zuLL(G.map.px, G.map.pz); if (sofort && map) map.jumpTo({ center: [p.lon, p.lat], zoom: Math.max(15.8, Math.min(17, map.getZoom())), pitch: 52 }); else if (map) ziehe(); }
   function pan(dx, dy) { if (worldOn) World.pan(dx, dy); }

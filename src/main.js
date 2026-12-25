@@ -55,7 +55,7 @@ const Main = (() => {
   // ----- Bildqualität: passt sich an, damit es auch auf schwachen Geräten flüssig läuft -----
   // Erst wird die Schärfe gesenkt, danach Kleinkram und Schatten. Der gefundene Wert wird gemerkt.
   let pr = 1, slow = 0, fast = 0, avg = 16, warm = 0, det = 2, cap = 9, lastIn = 0, skip = false; const ZIEL = 22.5, TOUCH = matchMedia('(pointer:coarse)').matches;
-  function setPR(v) { pr = v; renderer.setPixelRatio(v); resize(true); MapView.setPR(Math.max(0.75, v)); }
+  function setPR(v) { pr = v; renderer.setPixelRatio(v); resize(true); MapView.setPR(Math.max(0.6, v)); }
   function setDet(v) { det = v; City.setQuality(v); }
   const maxPR = () => { const q = G.settings.grafik, d = window.devicePixelRatio || 1; return q === 'hoch' ? Math.min(2, d) : q === 'niedrig' ? Math.min(1, d) * 0.75 : Math.min(1.75, d); };
   function quality(neu) {
