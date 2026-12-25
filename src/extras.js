@@ -65,7 +65,7 @@ const Focus = (() => {
   function faellig() {
     if (!G.timer || left() > 0) return false; const q = G.timer, t = T[q.t], fertig = () => { schluss(); save(); Alltag.chips(); UI.finishTaskPublic(q.t, t.typ === 'fest' ? 0 : q.menge); };
     if (!t) { schluss(); save(); return false; } if (!q.weg) { fertig(); return true; } offen = false; Sound.play('day');
-    UI.modal(UI.hero(icon('uhr'), 'blue') + '<h2>Zeit ist um!</h2><p class="t">' + t.name + ', ' + Math.round((q.end - q.start) / 6e4) + ' Minuten. Dein Handy war zwischendurch aus oder woanders. Hast du es durchgezogen?</p><button class="btn" id="fja">' + icon('haken') + 'Ja, hab ich</button><button class="btn sec2" id="fnein">Nein, diesmal nicht</button>');
+    UI.modal(UI.hero(icon('uhr'), 'blue') + '<h2>Zeit ist um!</h2><p class="t">' + t.name + ', ' + Math.round((q.end - q.start) / 6e4) + ' Minuten. Hat es geklappt?</p><button class="btn" id="fja">' + icon('haken') + 'Ja, hab ich</button><button class="btn sec2" id="fnein">Nein, diesmal nicht</button>');
     $('fja').onclick = fertig; $('fnein').onclick = () => { schluss(); save(); UI.closeModal(); Alltag.chips(); UI.toast('Ehrlich, stark. Nächstes Mal.'); }; return true;
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && G && G.timer) { wachhalten(); tick(); } });
@@ -108,7 +108,7 @@ const Timelapse = (() => {
 const Pass = (() => {
   const STEP = 400, MAX = 20; // passt zu einer Saison: normaler Spieler schafft Stufe 20 kurz vor Schluss
   const FREE = [{ holz: 80 }, { stein: 80 }, { schrott: 3 }, { holz: 60, stein: 60 }, { schrott: 5 }];
-  const PREMIUM = ['Rostiges Blechdach', 'Graffiti-Mauer', 'Lichterkette', 'Neon-Schild „Moringen“', 'Schrott-Statue', 'Wachhund', 'Funkturm in Gold', 'Schnee-Skin', 'Lagerfeuer XL', 'Motorrad vor dem Haus'];
+  const PREMIUM_ALT = ['Rostiges Blechdach', 'Graffiti-Mauer', 'Lichterkette', 'Neon-Schild „Moringen“', 'Schrott-Statue', 'Wachhund', 'Funkturm in Gold', 'Schnee-Skin', 'Lagerfeuer XL', 'Motorrad vor dem Haus', 'Kupferdach', 'Bunte Fensterläden', 'Fackeln am Tor', 'Fahne mit Stadtwappen', 'Alter Brunnen', 'Stadtkatze', 'Leuchtturm-Lampe', 'Polarlicht am Himmel', 'Badefass mit Dampf', 'Goldene Stadtmauer'], premium = i => PREMIUM_ALT[i % PREMIUM_ALT.length].replace('Moringen', G.heim ? G.heim.name : 'Deine Stadt');
   function xp() { return G.stats.tasks * 20 + G.verifiedPoints; }
   function level() { return Math.min(MAX, Math.floor(xp() / STEP)); }
   function reward(l) { return l === 20 ? { holz: 400, stein: 400, schrott: 25 } : l === 10 ? { holz: 150, stein: 150, schrott: 10 } : FREE[(l - 1) % FREE.length]; }
@@ -121,7 +121,7 @@ const Pass = (() => {
   function html() {
     const L = level(), x = xp();
     let h = '<div class="card"><h3>Saison-Pass <span class="pill yellow">Stufe ' + L + ' von ' + MAX + '</span></h3><div class="meter"><i style="width:' + (L < MAX ? (x % STEP) / STEP * 100 : 100) + '%;background:var(--or)"></i></div><p class="sub" style="margin-top:6px">' + (L < MAX ? (STEP - x % STEP) + ' XP bis Stufe ' + (L + 1) + '. Jede Aufgabe bringt XP.' : 'Alles freigespielt!') + '</p><div class="pass">';
-    for (let l = 1; l <= MAX; l++) { const r = reward(l), got = G.pass.claimed.includes(l), can = l <= L && !got; h += '<div class="ptile' + (l <= L ? ' on' : '') + '"><div class="pl">' + l + '</div><button class="pf0' + (can ? ' can' : got ? ' got' : '') + '" ' + (can ? 'data-claim="' + l + '" aria-label="Stufe ' + l + ' abholen"' : 'disabled') + '>' + (got ? icon('haken') : ['holz', 'stein', 'schrott'].filter(k => r[k]).map(k => '<span>' + r[k] + icon(k) + '</span>').join('')) + '</button><div class="pp">' + PREMIUM[(l - 1) % PREMIUM.length] + '</div></div>'; }
+    for (let l = 1; l <= MAX; l++) { const r = reward(l), got = G.pass.claimed.includes(l), can = l <= L && !got; h += '<div class="ptile' + (l <= L ? ' on' : '') + '"><div class="pl">' + l + '</div><button class="pf0' + (can ? ' can' : got ? ' got' : '') + '" ' + (can ? 'data-claim="' + l + '" aria-label="Stufe ' + l + ' abholen"' : 'disabled') + '>' + (got ? icon('haken') : ['holz', 'stein', 'schrott'].filter(k => r[k]).map(k => '<span>' + r[k] + icon(k) + '</span>').join('')) + '</button><div class="pp">' + UI.esc(premium(l - 1)) + '</div></div>'; }
     h += '</div><p class="sub" style="margin-top:4px">Oben kostenlos für alle. Lila ist die Premium-Spur: nur Aussehen, nie Fortschritt (hier noch gesperrt).</p></div>';
     return h;
   }

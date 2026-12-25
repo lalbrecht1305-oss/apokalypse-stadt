@@ -2,7 +2,7 @@
 const SAVE_KEY = 'apokalypse-stadt-test-v1';
 let G = null; // aktueller Spielstand
 // Spielstände bis Version 3 spielten fest in Moringen. Damit sie weiterlaufen: Mittelpunkt, Stadtplatz und die damaligen Ziele.
-const ALT_HEIM = { name: 'Moringen', lat: 51.69769, lon: 9.86963, bx: 240, bz: 50, r: 1000 };
+const ALT_HEIM = { name: 'Moringen', kreis: 'Northeim', lat: 51.69769, lon: 9.86963, bx: 240, bz: 50, r: 1000 };
 const ALT_ORTE = [["Eisdiele Laubinger","laden",-127,-129],["Freiwillige Feuerwehr Moringen","feuerwehr",18,-84],["Heimatmuseum Moringen","museum",20,33],["Postfiliale 515","laden",-56,500],["Baumschule Rohde","garten",1129,-718],["Landgasthaus Drei Kronen","laden",107,-414],["Stadthalle","halle",212,-522],["Eichen Apotheke","apotheke",107,-318],["Grillhütte an der Specke","wald",-597,-203],["Stadtpark","park",-29,148],["Tennishalle","sport",-456,185],["Liebfrauenkirche","kirche",88,-83],["Freibad Moringen","freibad",721,-31],["Gasometer Moringen","turm",540,-584],["St.-Ulrich-Kirche","kirche",351,-735],["Aral","tanke",400,-624],["RWG Moringen","tanke",94,175],["Sporthalle KGS","sport",-402,12],["Dirttrail Moringen (Mountainbike, BMX)","sport",-520,273],["Boule-Platz","park",-4,-24],["Bushaltestelle Kirchberg","bus",1383,-455],["Bushaltestelle Buchenweg","bus",675,-623],["Bushaltestelle Northeimer Straße","bus",261,-585],["Bushaltestelle Amtsfreiheit","bus",21,-56],["Bushaltestelle Am Stadtpark","bus",-35,345],["Bushaltestelle Schule","bus",-418,196]].map(([n, k, x, z]) => ({ n, k, x, z }));
 const ALT_NEBEL = { x0: -1009.4, z0: -1360.7, x1: 1612.5, z1: 850.1, c: 20 };
 
@@ -65,10 +65,10 @@ function resetGame() { const n = (G && G.notizen) || []; try { localStorage.remo
 function weather(day) {
   const r = rng(day * 7919)();
   if (r < 0.3) return { id: 'schnee', name: 'Schneefall', icon: 'schnee', drinnen: true, text: 'Schneetag: Du bekommst vor allem Aufgaben für drinnen. Draußen geht trotzdem.' };
-  if (r < 0.4) return { id: 'sturm', name: 'Schneesturm', icon: 'sturm', drinnen: true, text: 'Schneesturm: Bleib drinnen, heute gibt es nur Aufgaben ohne langes Draußensein.' };
-  if (r < 0.62) return { id: 'frost', name: 'Frost', icon: 'frost', bonus: true, text: 'Kalt, aber trocken. Draußen-Aufgaben bringen +20 %.' };
-  if (r < 0.8) return { id: 'klar', name: 'Wintersonne', icon: 'sonne', bonus: true, text: 'Klarer Himmel. Draußen-Aufgaben bringen +20 %.' };
-  return { id: 'grau', name: 'Bewölkt', icon: 'wolke', bonus: true, text: 'Normales Winterwetter. Draußen-Aufgaben bringen +20 %.' };
+  if (r < 0.4) return { id: 'sturm', name: 'Schneesturm', icon: 'sturm', drinnen: true, text: 'Im Spiel tobt ein Schneesturm: Heute gibt es nur Aufgaben ohne langes Draußensein.' };
+  if (r < 0.62) return { id: 'frost', name: 'Frost', icon: 'frost', bonus: 20, text: 'Kalt, aber trocken. Draußen-Aufgaben bringen +20 %.' };
+  if (r < 0.8) return { id: 'klar', name: 'Wintersonne', icon: 'sonne', bonus: 30, text: 'Klarer Himmel, bester Tag für draußen: +30 % auf Draußen-Aufgaben.' };
+  return { id: 'grau', name: 'Bewölkt', icon: 'wolke', bonus: 10, text: 'Grau, aber trocken. Draußen-Aufgaben bringen +10 %.' };
 }
 
 // ----- Aufgaben-Angebot des Tages: abhängig von Stufe, Wetter und Tag -----
@@ -137,7 +137,7 @@ function calcReward(task, amount) {
   const sv = survivorFor(task.b);
   if (sv && isActive(task.b) && works(sv.id)) { mult *= 1.1; parts.push(sv.name + ': +10 %'); }
   const w = weather(G.day);
-  if (task.draussen && w.bonus) { mult *= 1.2; parts.push('Draußen bei Kälte: +20 %'); }
+  if (task.draussen && w.bonus) { mult *= 1 + w.bonus / 100; parts.push('Draußen, ' + w.name + ': +' + w.bonus + ' %'); }
   if (G.deko.length && task.typ !== 'screen') { mult *= 1 + G.deko.length * 0.02; parts.push('Schöne Stadt: +' + G.deko.length * 2 + ' %'); }
   const v = Math.round(base * mult);
   const def = B[task.b];
@@ -151,7 +151,7 @@ function calcReward(task, amount) {
 
 function taskDoneToday(id) { return G.today.done.some(d => d.t === id); }
 
-function completeTask(taskId, amount) {
+function completeTask(taskId, amount, art) { // art: 'selbst' = nur eingetragen, 'uebung' = Tutorial. Beides ohne Ranglisten-Punkte
   const task = T[taskId] || (taskId === 'karte_lauf' ? KARTE_LAUF : null);
   if (!task) return null;
   if (taskId !== 'karte_lauf' && taskDoneToday(taskId)) return { err: 'Diese Aufgabe hast du heute schon erledigt.' };
@@ -163,7 +163,7 @@ function completeTask(taskId, amount) {
   const bs = G.b[task.b];
   bs.lastDay = G.day; bs.status = 'ok';
   if (task.pruef === 'ehrlich') G.today.ehrlich++;
-  const pts = task.pruef === 'ehrlich' ? 0 : Math.round(r.total / 4);
+  const pts = task.pruef === 'ehrlich' || art ? 0 : Math.round(r.total / 4);
   G.verifiedPoints += pts;
   G.today.done.push({ t: taskId, name: task.name, amount, b: task.b, pruef: task.pruef, r, pts });
   if (!G.today.buildings.includes(task.b)) G.today.buildings.push(task.b);
@@ -180,7 +180,7 @@ function completeTask(taskId, amount) {
   }
   SURVIVORS.forEach(s => { if (s.b === task.b && G.surv[s.id].rescued) G.surv[s.id].unhappy = 0; });
   save();
-  return { r, pts, goal, task, counted: after > before, goalNow: after, wish, reise, extraEhrlich: task.pruef === 'ehrlich' && goalAreas().extra.includes(task.b) };
+  return { r, pts, goal, task, art, counted: after > before, goalNow: after, wish, reise, extraEhrlich: task.pruef === 'ehrlich' && goalAreas().extra.includes(task.b) };
 }
 
 const KARTE_LAUF = { id: 'karte_lauf', b: 'sportplatz', name: 'Spaziergang (Karte)', typ: 'mess', pruef: 'auto', unit: 'm', min: 0, max: 10000, step: 1, soft: 2500, rate: 0.08, via: 'GPS' };
@@ -254,7 +254,7 @@ function advanceDay() {
       else if (st.unhappy < WEGZUG) ev.push({ g: 'laune', k: 'warn', t: sv.name + ' ist unzufrieden (' + B[sv.b].name + ' ist verwildert).' });
     }
   });
-  mapNewDay(ev);
+  G.map.kennt = [...new Set((G.map.kennt || []).concat(G.map.funk.map(f => f.surv)))]; mapNewDay(ev);
   G.today = freshToday(); rollWish();
   const w = weather(G.day);
   ev.push({ k: 'info', t: 'Wetter heute: ' + w.name + '. ' + w.text });
@@ -288,7 +288,7 @@ function rollFund() {
 function mapNewDay(ev) {
   const before = G.map.funk.length;
   G.map.funk = G.map.funk.filter(f => {
-    if (f.until < G.day) { ev.push({ k: 'warn', t: 'Funkspruch von ' + S[f.surv].name + ' (' + f.poi + ') ist verstummt.' }); return false; }
+    if (f.until < G.day) { ev.push({ k: 'warn', t: 'Funkspruch von ' + S[f.surv].name + ' (' + f.poi + ') ist verstummt. ' + (G.surv[f.surv] ? 'Bestimmt meldet sich das Signal bald von woanders.' : '') }); return false; }
     return true;
   });
   const r = rng(G.day * 3301);
