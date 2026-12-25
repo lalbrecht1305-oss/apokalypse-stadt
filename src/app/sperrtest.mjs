@@ -12,12 +12,13 @@ const tippe = async text => { for (let i = 0; i < 4; i++) { sh('uiautomator dump
 let ws, id = 0; const offen = new Map();
 async function verbinde() { // echte App über die Entwickler-Schnittstelle der WebView steuern
   for (let i = 0; i < 40; i++) { try { const pid = sh('pidof ' + P, 1).trim(); if (pid) { adb(`forward tcp:9333 localabstract:webview_devtools_remote_${pid}`, 1); const l = await (await fetch('http://127.0.0.1:9333/json')).json(), z = l.find(a => a.type === 'page' && a.webSocketDebuggerUrl); if (z) { ws = new WebSocket(z.webSocketDebuggerUrl); await new Promise((r, n) => { ws.onopen = r; ws.onerror = n; }); ws.onmessage = e => { const d = JSON.parse(e.data), f = offen.get(d.id); if (f) { offen.delete(d.id); f(d); } }; return true; } } } catch (e) { } await w(2000); } return false; }
-const js = async (c, frist = 60000) => { const n = ++id; const d = await Promise.race([new Promise(r => { offen.set(n, r); ws.send(JSON.stringify({ id: n, method: 'Runtime.evaluate', params: { expression: `(async()=>{${c}})()`, awaitPromise: true, returnByValue: true } })); }), w(frist).then(() => ({ zeit: 1 }))]); if (d.zeit) return 'ZEIT'; if (d.result.exceptionDetails) return 'JSFEHLER ' + (d.result.exceptionDetails.exception || {}).description; return d.result.result.value; };
+let pidAlt = ''; const wache = wo => { const p = sh('pidof ' + P, 1).trim(); if (p !== pidAlt) console.log('PROZESS', wo, pidAlt, '->', p); pidAlt = p; };
+const js = async (c, frist = 60000) => { if (!ws || ws.readyState !== 1) { console.log('Verbindung neu'); ws = null; await verbinde(); await w(1500); } const n = ++id; const d = await Promise.race([new Promise(r => { offen.set(n, r); ws.send(JSON.stringify({ id: n, method: 'Runtime.evaluate', params: { expression: `(async()=>{${c}})()`, awaitPromise: true, returnByValue: true } })); }), w(frist).then(() => ({ zeit: 1 }))]); if (d.zeit) return 'ZEIT'; if (d.result.exceptionDetails) return 'JSFEHLER ' + (d.result.exceptionDetails.exception || {}).description; return d.result.result.value; };
 const spiel = async () => { sh(`am start -n ${P}/.MainActivity`, 1); await w(2500); };
 const status = () => js('return await Geraet.handy.gesperrt()');
 const sperre = async (min, code) => { await spiel(); await js(`Focus.running&&(G.timer.sperre=0,G.timer=null);UI.closeModal();await new Promise(r=>setTimeout(r,500));await Focus.sperre(BUILDINGS.flatMap(b=>TASKS?TASKS.filter(t=>t.b==='stadtmauer'):[]).find(t=>t.typ==='fest'),${min})`); await w(600); const t = await js("return document.getElementById('modalbox').innerText"); await js(`document.getElementById('scode').value='${code || ''}';document.getElementById('sok').click()`); await w(3500); return t; };
 
-sh('settings put global hide_error_dialogs 1'); sh('settings put system screen_off_timeout 1800000'); adb('logcat -c');
+adb('root', 1); await w(4000); adb('wait-for-device'); sh('settings put global hide_error_dialogs 1'); sh('settings put system screen_off_timeout 1800000'); adb('logcat -c');
 console.log(sh('pm list packages', 1).split('\n').filter(l => /youtube|dialer|messaging|chrome|camera/.test(l)).join(' '));
 auf(P); ok('App startet', await verbinde()); if (!ws) { fertig(); }
 for (let i = 0; i < 60; i++) { if (await js("return typeof Ort!=='undefined'&&typeof G!=='undefined'&&!!G&&!document.getElementById('loading')") === true) break; await w(2000); }
@@ -40,29 +41,45 @@ for (const [p, n] of [['com.zhiliaoapp.musically', 'TikTok'], ['com.test.spiel',
 if (/com.google.android.youtube/.test(sh('pm list packages', 1))) { auf('com.google.android.youtube'); ok('YouTube ist zu', await warteWand(true)); heim(); await warteWand(false); }
 for (const [c, n] of [['monkey -p com.whatsapp -c android.intent.category.LAUNCHER 1', 'WhatsApp'], ['monkey -p com.test.bank -c android.intent.category.LAUNCHER 1', 'Bank-App'], ['am start -a android.intent.action.DIAL -d tel:112', 'Telefon, Notruf wählbar'], ['am start -a android.intent.action.SENDTO -d sms:5551234', 'SMS'], ['am start -a android.settings.SETTINGS', 'Einstellungen'], ['am start -a android.intent.action.VIEW -d https://www.google.com', 'Browser'], ['am start -a android.media.action.STILL_IMAGE_CAMERA', 'Kamera']]) { heim(); await w(800); sh(c, 1); await w(4500); ok(n + ' offen', !wand(), vorn()); if (/WhatsApp|Telefon/.test(n)) bild(n); }
 
+wache('vor 3.');
 // 3. Anruf, während ein gesperrter Ablenker offen ist
 auf('com.zhiliaoapp.musically'); await warteWand(true); adb('emu gsm call 5551234'); await w(3000); ok('Es klingelt: Sperre macht Platz', await warteWand(false), sh('dumpsys audio', 1).match(/mode[^\n]*(RING|CALL|COMM)[^\n]*/i)?.[0]); bild('Anruf klingelt');
 sh('input keyevent KEYCODE_CALL'); await w(4000); const tel = sh('dumpsys telephony.registry', 1).match(/mCallState=(\d)/); ok('Anruf angenommen, Sperre bleibt weg', !wand() && tel && tel[1] === '2', tel && tel[1]); bild('Im Gespraech'); adb('emu gsm cancel 5551234'); await w(3000); ok('Nach dem Auflegen ist TikTok wieder zu', vorn() !== 'com.zhiliaoapp.musically' || await warteWand(true), vorn());
 
+wache('vor 4.');
 // 4. Knöpfe im Hinweis
 heim(); await w(1000); auf('com.zhiliaoapp.musically'); await warteWand(true); ok('Knopf „Zum Startbildschirm“', await tippe('Zum Startbildschirm') && await warteWand(false) && vorn() !== 'com.zhiliaoapp.musically', vorn());
 auf('com.zhiliaoapp.musically'); await warteWand(true); await w(500); ok('Knopf „Zu meiner Stadt“', await tippe('Zu meiner Stadt') && (await w(3000), vorn() === P), vorn());
 
+wache('vor 5.');
 // 5. Code im Spiel
 await js("Focus.zeigen();document.getElementById('fstop').click()"); await w(500); await js("document.getElementById('scode').value='9999';document.getElementById('sok').click()"); await w(800); ok('Falscher Code: bleibt zu', (await status()).an); bild('Code'); await js("document.getElementById('scode').value='1234';document.getElementById('sok').click()"); await w(1500); ok('Richtiger Code: sofort offen', !(await status()).an && !(await js('return Focus.running')));
 auf('com.zhiliaoapp.musically'); await w(4000); ok('  TikTok wieder offen', !wand());
 
+wache('vor 6.');
 // 6. Notausgang ohne Code, direkt im Hinweis
 await sperre(30, '1234'); auf('com.zhiliaoapp.musically'); await warteWand(true); await w(500); ok('Notausgang antippen', await tippe('Notausgang')); bild('Notausgang laeuft'); await w(10000); ok('  nach 10 s noch zu', wand()); await w(24000); ok('  nach 34 s ist alles offen', !wand()); await spiel(); await w(2500); ok('  Spiel weiß Bescheid, Timer beendet', !(await js('return Focus.running')), await status());
 
+wache('vor 7.');
 // 7. Notausgang im Spiel, Code vergessen
 await sperre(30, '4321'); await js("document.getElementById('fstop').click()"); await w(400); await js("document.getElementById('snot').click()"); await w(4000); bild('Notausgang im Spiel'); await w(31000); ok('Code vergessen: Notausgang im Spiel öffnet', !(await status()).an && !(await js('return Focus.running')));
 
+wache('vor 8.');
 // 8. Timer läuft ab, während TikTok offen ist
 await sperre(1, ''); auf('com.zhiliaoapp.musically'); ok('Ohne Code: sperrt auch', await warteWand(true)); await w(58000); ok('Timer um: von selbst offen', await warteWand(false, 8)); await w(4000); ok('  Mitteilung „Zeit ist um“ kommt', /Zeit ist um/.test(sh('dumpsys notification --noredact', 1))); await spiel(); await w(2500); ok('  Spiel fragt nach oder belohnt', /geklappt|erledigt|geschafft/i.test(await js("return document.getElementById('modalbox').innerText"))); bild('Timer um'); await js("const b=document.getElementById('fja')||document.getElementById('mclose');b&&b.click()"); await w(800); await js('UI.closeModal()');
 
+wache('vor 9.');
 // 9. Bildschirm aus und an
 await sperre(30, ''); auf('com.zhiliaoapp.musically'); await warteWand(true); sh('input keyevent KEYCODE_SLEEP'); await w(5000); sh('input keyevent KEYCODE_WAKEUP'); sh('wm dismiss-keyguard'); await w(3000); ok('Nach Bildschirm aus/an weiter zu', await warteWand(true)); heim(); ok('  und Startbildschirm frei', await warteWand(false));
+
+wache('vor 10.');
+// 9b. Android räumt die Seite aus dem Speicher: die Sperre muss weiterlaufen, das Spiel danach normal öffnen
+const seite = () => sh('ps -A -o PID,NAME', 1).split('\n').filter(z => /webview.*sandboxed|sandboxed.*webview/i.test(z)).map(z => z.trim().split(/\s+/)[0]);
+const neuLaden = async () => { ws = null; for (let i = 0; i < 40; i++) { await verbinde(); if (ws && await js("return typeof G!=='undefined'&&!!G&&!document.getElementById('loading')", 15000) === true) return true; ws = null; await w(2000); } return false; };
+await sperre(30, '1234'); auf('com.zhiliaoapp.musically'); await warteWand(true); const pv = sh('pidof ' + P, 1).trim(), sv = seite(); console.log('Seiten-Prozess', sv); for (const z of sv) sh('kill -9 ' + z); await w(5000);
+ok('Seite aus dem Speicher geworfen: App lebt noch', sv.length > 0 && sh('pidof ' + P, 1).trim() === pv, [pv, sh('pidof ' + P, 1).trim()]); heim(); await warteWand(false); auf('com.zhiliaoapp.musically'); ok('  Sperre läuft weiter', await warteWand(true));
+await spiel(); ok('  Stadt lädt von selbst neu', await neuLaden()); await w(3000); ok('  Timer und Sperre noch da', (await status()).an && await js("return !!G.timer&&!!G.timer.sperre&&G.heim.name==='Moringen'"), await status()); bild('Nach Speicher weg');
+for (const z of seite()) sh('kill -9 ' + z); await w(4000); ok('  Auch mitten im Spiel: lädt neu', await neuLaden()); ok('  Code geht danach noch', (await js("Focus.zeigen();document.getElementById('fstop').click();await new Promise(r=>setTimeout(r,500));document.getElementById('scode').value='1234';document.getElementById('sok').click();await new Promise(r=>setTimeout(r,1500));return Focus.running")) === false && !(await status()).an);
 
 // 10. App abgeschossen, Handy neu gestartet
 sh('am force-stop ' + P); auf('com.zhiliaoapp.musically'); await w(4000); ok('App beendet: nichts gesperrt', !wand());
@@ -79,4 +96,4 @@ const hz = await js('return await Geraet.handy.heute()'); ok('Bildschirmzeit wir
 for (const v of ['map', 'heute', 'leute', 'rang', 'mehr', 'city']) { await js(`document.querySelector('#nav [data-v=${v}]').click()`); await w(v === 'map' ? 15000 : 1800); bild('Seite ' + v); }
 await js("window.__lebt=1;document.querySelector('#nav [data-v=heute]').click()"); await w(900); sh('input keyevent KEYCODE_BACK'); await w(1500); ok('Zurück-Taste: von der Seite zur Stadt', vorn() === P && await js("return UI.view") === 'city', vorn()); sh('input keyevent KEYCODE_BACK'); await w(2500); const bv = vorn(); await spiel(); ok('Nochmal Zurück: Hintergrund, Stadt läuft weiter', bv !== P && await js('return window.__lebt') === 1, bv);
 fertig();
-function fertig() { const l = adb('logcat -d', 1).split('\n'), ab = l.filter(z => /FATAL EXCEPTION|AndroidRuntime: (java|kotlin|Process: de\.apo)|ANR in de\.apo/.test(z) && !/monkey/.test(z)), eigen = ab.filter(z => /apokalypse/.test(z)); ok('Kein Absturz der App im ganzen Lauf', !eigen.length, eigen.slice(0, 4)); const kf = l.filter(z => /Capacitor\/Console.*(Error|Uncaught)/.test(z)).slice(0, 12); fs.writeFileSync('ergebnis.txt', zeilen.join('\n') + '\n\n' + (fehler ? fehler + ' FEHLER' : 'ALLES OK') + '\n\n' + ab.slice(0, 30).join('\n') + '\n' + kf.join('\n')); console.log(fehler ? fehler + ' FEHLER' : 'ALLES OK'); process.exit(0); }
+function fertig() { const l = execSync('adb logcat -d', { encoding: 'utf8', maxBuffer: 3e8 }).split('\n'); fs.writeFileSync('b/protokoll.txt', l.filter(z => /lowmemorykiller|lmkd|Killing|has died|Render|render process|sandboxed|ApoSperre|Apo +:|\.Sperre|FATAL|ANR|apokalypse/.test(z)).slice(-6000).join('\n')); const ab = l.filter(z => /FATAL EXCEPTION|AndroidRuntime: (java|kotlin|Process: de\.apo)|ANR in de\.apo/.test(z) && !/monkey/.test(z)), eigen = ab.filter(z => /apokalypse/.test(z)); ok('Kein Absturz der App im ganzen Lauf', !eigen.length, eigen.slice(0, 4)); const kf = l.filter(z => /Capacitor\/Console.*(Error|Uncaught)/.test(z)).slice(0, 12); fs.writeFileSync('ergebnis.txt', zeilen.join('\n') + '\n\n' + (fehler ? fehler + ' FEHLER' : 'ALLES OK') + '\n\n' + ab.slice(0, 30).join('\n') + '\n' + kf.join('\n')); console.log(fehler ? fehler + ' FEHLER' : 'ALLES OK'); process.exit(0); }

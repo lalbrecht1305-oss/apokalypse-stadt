@@ -26,6 +26,16 @@ import android.os.Bundle;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
+    private boolean sichtbar = false, seiteWeg = false;
+
+    @Override
+    public void onStart() { super.onStart(); sichtbar = true; if (seiteWeg) neu(); }
+
+    @Override
+    public void onStop() { super.onStop(); sichtbar = false; }
+
+    private void neu() { seiteWeg = false; new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> { if (!isFinishing() && !isDestroyed()) recreate(); }); }
+
     @Override
     public void onCreate(Bundle b) {
         registerPlugin(Handyzeit.class);
@@ -37,6 +47,15 @@ public class MainActivity extends BridgeActivity {
         androidx.core.view.WindowInsetsControllerCompat w = androidx.core.view.WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
         w.setAppearanceLightStatusBars(false);
         w.setAppearanceLightNavigationBars(false);
+        // Raeumt Android die Seite aus dem Speicher, wuerde es sonst die ganze App samt Handysperre beenden. So laeuft die Sperre weiter und die Stadt laedt neu.
+        getBridge().addWebViewListener(new com.getcapacitor.WebViewListener() {
+            @Override
+            public boolean onRenderProcessGone(android.webkit.WebView v, android.webkit.RenderProcessGoneDetail d) {
+                android.util.Log.w("Apo", "Seite aus dem Speicher geraeumt, sichtbar=" + sichtbar);
+                if (sichtbar) neu(); else seiteWeg = true;
+                return true;
+            }
+        });
         // Zurueck-Taste: erst Fenster und Seiten schliessen, dann in den Hintergrund. Nie die laufende Stadt beenden.
         getOnBackPressedDispatcher().addCallback(this, new androidx.activity.OnBackPressedCallback(true) {
             @Override
