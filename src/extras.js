@@ -35,30 +35,47 @@ const Focus = (() => {
   function start(t, mins) {
     if (G.timer) return UI.toast('Es läuft schon ein Timer.'); G.timer = { t: t.id, menge: mins, start: Date.now(), end: Date.now() + mins * 6e4, weg: false }; letzter = Date.now(); save(); Sound.play('up'); zeigen(); wachhalten(); Geraet.melde(1, 'Zeit ist um!', t.name + ' geschafft. Hol dir deine Belohnung ab.', G.timer.end);
   }
-  // Android: Handy auf das Spiel festpinnen. Den Code zum Öffnen denkt man sich selbst aus.
-  function sperre(t, mins) {
-    if (G.timer) return UI.toast('Es läuft schon ein Timer.');
-    UI.modal('<h2>Handysperre</h2><p class="t">Denk dir einen Code aus. Bis der Timer um ist, kommst du nur damit an andere Apps.</p><input id="scode" class="scode" type="text" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="4 bis 6 Ziffern" aria-label="Code"><p class="sub" style="margin-top:8px">Tipp: Lass jemand anderen den Code eintippen, dann hält die Sperre wirklich. Android fragt gleich, ob die App angepinnt werden darf. Im Notfall kommst du immer raus: nach oben wischen und halten.</p><button class="btn" id="sok">' + icon('schloss') + 'Sperren und starten</button><button class="btn sec2" id="cancel">Abbrechen</button>');
-    $('cancel').onclick = UI.closeModal; $('sok').onclick = async () => { const c = $('scode').value.trim(); if (!/^\d{4,6}$/.test(c)) return UI.toast('Bitte 4 bis 6 Ziffern.'); try { await Geraet.handy.sperren(); } catch (e) { return UI.toast('Die Sperre ging nicht an.'); } $('sok').disabled = true; $('sok').textContent = 'Warte aufs Anpinnen …'; let an = false; for (let i = 0; i < 40 && !an && $('sok'); i++) { await new Promise(r => setTimeout(r, 500)); an = (await Geraet.handy.gesperrt().catch(() => ({}))).an; } if (!an) { UI.closeModal(); return UI.toast('Ohne Anpinnen keine Sperre. Der Timer läuft noch nicht.'); } start(t, mins); G.timer.code = c; save(); zeigen(); };
+  // Android: Ablenker (Videos, soziale Netzwerke, Spiele) sind zu, bis der Timer um ist. Alles andere bleibt immer offen.
+  // Raus geht es immer: Code, Notausgang ohne Code (30 Sekunden), Timer um, Handy neu starten.
+  async function sperre(t, mins) {
+    if (G.timer) return UI.toast('Es läuft schon ein Timer.'); const H = Geraet.handy; let i; try { i = await H.sperreInfo(); } catch (e) { return UI.toast('Die Sperre geht auf diesem Handy nicht.'); }
+    if (!i.nutzung || !i.anzeige) {
+      UI.modal('<h2>Handysperre einrichten</h2><p class="t">Einmalig zwei Erlaubnisse, dann kann die Sperre Ablenker zuhalten. Tipp in der Liste jeweils auf „Apo-Stadt“.</p><button class="btn' + (i.nutzung ? ' sec2" disabled' : '"') + ' id="e1">' + (i.nutzung ? '✓ ' : '1. ') + 'Sehen, welche App offen ist</button><button class="btn' + (i.anzeige ? ' sec2" disabled' : '"') + ' id="e2">' + (i.anzeige ? '✓ ' : '2. ') + 'Über anderen Apps anzeigen</button><p class="sub" style="margin-top:10px">Ist ein Schalter grau? Einstellungen → Apps → Apo-Stadt → drei Punkte oben rechts → „Eingeschränkte Einstellungen zulassen“.</p><button class="btn sec2" id="cancel">Später</button>');
+      const zurueck = () => { if (document.hidden) return; document.removeEventListener('visibilitychange', zurueck); if ($('e1')) sperre(t, mins); }; document.addEventListener('visibilitychange', zurueck);
+      $('cancel').onclick = () => { document.removeEventListener('visibilitychange', zurueck); UI.closeModal(); }; $('e1').onclick = () => H.erlauben(); $('e2').onclick = () => H.anzeigeErlauben(); return;
+    }
+    const n = i.apps.map(UI.esc), liste = n.length ? n.slice(0, 8).join(', ') + (n.length > 8 ? ' und ' + (n.length - 8) + ' weitere' : '') : 'Auf diesem Handy finde ich keine Ablenker';
+    UI.modal('<h2>Handysperre, ' + mins + ' Minuten</h2><p class="t"><b>Zu:</b> ' + liste + '.</p><p class="t"><b>Immer offen:</b> Anrufe, Notruf, WhatsApp, SMS, Google, Kamera und alles andere.</p><input id="scode" class="scode" type="text" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="Code, wenn du magst" aria-label="Code"><p class="sub" style="margin-top:8px">Mit Code kommst du sofort raus. Ohne oder vergessen: Der Notausgang öffnet alles nach 30 Sekunden.</p><button class="btn" id="sok">' + icon('schloss') + 'Sperren und starten</button><button class="btn sec2" id="cancel">Abbrechen</button>');
+    $('cancel').onclick = UI.closeModal; $('sok').onclick = async () => { const c = $('scode').value.trim(); if (c && !/^\d{4,6}$/.test(c)) return UI.toast('Bitte 4 bis 6 Ziffern oder leer lassen.'); if (G.timer) return; $('sok').disabled = true; try { await H.sperren({ minuten: mins }); } catch (e) { $('sok') && ($('sok').disabled = false); return UI.toast('Die Sperre ging nicht an.'); } start(t, mins); G.timer.sperre = 1; G.timer.code = c; save(); zeigen(); };
   }
-  function mitCode(weiter) { // Aufhören nur mit Code
-    if (!G.timer || !G.timer.code) return weiter(); offen = false; UI.modal('<h2>Code eingeben</h2><p class="t">Halt durch, noch ' + fmtT(left()) + '.</p><input id="scode" class="scode" type="text" inputmode="numeric" maxlength="6" autocomplete="off" aria-label="Code"><button class="btn" id="sok">Entsperren</button><button class="btn sec2" id="cancel">Weiter durchhalten</button>'); $('cancel').onclick = zeigen; $('sok').onclick = () => { if (!G.timer || $('scode').value.trim() === G.timer.code) weiter(); else UI.toast('Falscher Code'); };
+  function mitCode(weiter) { // Mit Sperre früher aufhören: Code oder Notausgang
+    if (!G.timer || !G.timer.sperre) return weiter(); offen = false; const c = G.timer.code;
+    UI.modal('<h2>Früher raus?</h2><p class="t">Halt durch, noch ' + fmtT(left()) + '.</p>' + (c ? '<input id="scode" class="scode" type="text" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="Code" aria-label="Code"><button class="btn" id="sok">Entsperren</button>' : '') + '<button class="btn sec2" id="snot">Notausgang, 30 Sekunden warten</button><button class="btn sec2" id="cancel">Weiter durchhalten</button>'); $('cancel').onclick = zeigen;
+    if (c) $('sok').onclick = () => { if (!G.timer || $('scode').value.trim() === G.timer.code) weiter(); else UI.toast('Falscher Code'); };
+    $('snot').onclick = () => { $('snot').disabled = true; Geraet.handy.notausgang().catch(() => { }); };
+  }
+  // Läuft die Sperre noch? Endet sie über den Notausgang, endet auch der Timer. Ist sie anders weg (Neustart), läuft nur der Timer weiter.
+  let schau = 0; async function pruefeSperre() {
+    if (!G.timer || !G.timer.sperre || !Geraet.handy || document.hidden || Date.now() - schau < 900 || left() <= 0) return; schau = Date.now(); let s; try { s = await Geraet.handy.gesperrt(); } catch (e) { return; }
+    if (!G.timer || !G.timer.sperre) return; if (s.an) { if (s.not && $('snot')) $('snot').textContent = 'Noch ' + s.not + ' Sekunden …'; return; }
+    if (Date.now() - G.timer.start < 3000 || left() <= 1) return; if (s.grund === 'not') return beenden(); G.timer.sperre = 0; G.timer.code = ''; save(); if (offen) zeigen(); UI.toast('Die Sperre ist aus, der Timer läuft weiter.');
   }
   function wachhalten() { try { if (navigator.wakeLock && !document.hidden) navigator.wakeLock.request('screen').then(w => { wach = w; }, () => { }); } catch (e) { } }
-  function schluss() { Geraet.meldeWeg(1); if (G.timer && G.timer.code && Geraet.handy) Geraet.handy.entsperren(); G.timer = null; offen = false; try { wach && wach.release(); } catch (e) { } wach = null; }
+  function schluss() { Geraet.meldeWeg(1); if (G.timer && G.timer.sperre && Geraet.handy) Geraet.handy.entsperren().catch(() => { }); G.timer = null; offen = false; try { wach && wach.release(); } catch (e) { } wach = null; }
   function zeigen() {
     const q = G.timer; if (!q) return; const t = T[q.t], ges = (q.end - q.start) / 1000; offen = true;
     UI.modal('<h2>' + t.name + '</h2><p class="sub">Timer über ' + Math.round(ges / 60) + ' Minuten</p><div class="big" id="ftime" style="font-size:84px;margin:22px 0 12px"></div><div class="meter" style="height:12px"><i id="fbar" style="background:var(--bl)"></i></div>' +
-      '<p class="t" style="margin-top:12px">' + (Alltag.an() ? 'Du kannst das Handy sperren und weglegen, der Timer läuft weiter. ' + (Geraet.app ? 'Am Ende bekommst du eine Mitteilung.' : 'Klingeln kann er nur, solange das Spiel offen ist.') : 'Läuft wirklich. Zum Ausprobieren kannst du die Zeit überspringen.') + '</p>' +
+      '<p class="t" style="margin-top:12px">' + (G.timer.sperre ? 'Ablenker sind zu. Anrufe, WhatsApp und alles Wichtige gehen weiter.' : Alltag.an() ? 'Du kannst das Handy sperren und weglegen, der Timer läuft weiter. ' + (Geraet.app ? 'Am Ende bekommst du eine Mitteilung.' : 'Klingeln kann er nur, solange das Spiel offen ist.') : 'Läuft wirklich. Zum Ausprobieren kannst du die Zeit überspringen.') + '</p>' +
       '<button class="btn sec2" id="mclose">Weiterlaufen lassen</button>' + (Alltag.an() ? '' : '<button class="btn sec2" id="fskip">Test: Zeit überspringen</button>') + '<button class="btn red" id="fstop">Aufhören</button>');
     $('mclose').onclick = () => { offen = false; UI.closeModal(); Alltag.chips(); }; if ($('fskip')) $('fskip').onclick = () => { G.timer.end = Date.now(); tick(); };
-    $('fstop').onclick = () => mitCode(() => { const m = frueh(); schluss(); save(); Alltag.chips(); if (m) return UI.finishTaskPublic(t.id, m); UI.closeModal(); Sound.play('fail'); UI.toast('Timer beendet, zu kurz für eine Belohnung.'); }); anzeige();
+    $('fstop').onclick = () => mitCode(beenden); anzeige();
   }
+  function beenden() { const id = G.timer.t, m = frueh(); schluss(); save(); Alltag.chips(); if (m) return UI.finishTaskPublic(id, m); UI.closeModal(); Sound.play('fail'); UI.toast('Timer beendet, zu kurz für eine Belohnung.'); }
   // Früher aufgehört: Zählt, was schon geschafft ist, wenn die Mindestzeit erreicht ist
   function frueh() { const t = T[G.timer.t], m = Math.min(jetzt(), G.timer.menge); return t.typ === 'mess' && m >= t.min ? Math.floor(m / t.step) * t.step : 0; }
   function anzeige() { if (!offen || !$('ftime') || !G.timer) return; const q = G.timer, l = left(); $('ftime').textContent = fmtT(l); $('fbar').style.width = Math.min(100, (1 - l * 1000 / (q.end - q.start)) * 100) + '%'; const m = frueh(), txt = m ? 'Aufhören, ' + m + ' Min. zählen' : 'Aufhören'; if ($('fstop').textContent !== txt) $('fstop').textContent = txt; }
   function tick() {
-    const n = Date.now(); if (!G || !G.timer) { letzter = n; return; } if (n - letzter > 8000) G.timer.weg = true; letzter = n; if (left() > 0) { anzeige(); return; }
+    const n = Date.now(); if (!G || !G.timer) { letzter = n; return; } if (n - letzter > 8000) G.timer.weg = true; letzter = n; if (left() > 0) { anzeige(); pruefeSperre(); return; }
     if (!document.hidden && (offen || !$('modal').classList.contains('open')) && !Tutorial.active && !MapView.walking) faellig();
   }
   // Abgelaufener Timer? Dann Belohnung oder ehrliche Nachfrage. Gibt true zurück, wenn etwas zu klären war.

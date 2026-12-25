@@ -45,7 +45,7 @@ Im Alltag-Modus laufen Timer, Fotos und Wege nicht mehr über die nachgestellten
 | Schritte, Strecke, Stockwerke | eintragen | aus dem Schrittzähler des iPhones | Health Connect |
 | Schlaf, Training | eintragen | nur mit Apple Health, das geht mit kostenlosem Apple-Konto über SideStore nicht | Health Connect |
 | Bildschirmzeit, Entsperrungen | eintragen | eintragen (Apple gibt die Zahlen nicht heraus) | wird gelesen, nach Freigabe in den Einstellungen |
-| Handysperre | nein | nein | App anpinnen, Aufhören nur mit Code. Notausgang von Android: hochwischen und halten |
+| Handysperre | nein | nein | `Sperre.java`: legt einen Hinweis über Ablenker (Videos, soziale Netzwerke, Spiele). Alles andere bleibt offen. Raus: Code, Notausgang (30 s), Timer, Neustart |
 | Nachricht, wenn der Timer um ist | nein | ja | ja |
 | Foto-Prüfung durch KI | nein | nein | nein |
 | Freunde, Server, Konto | nein | nein | nein |

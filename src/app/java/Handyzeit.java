@@ -1,7 +1,5 @@
 package de.apokalypsestadt.app;
 
-import android.app.Activity;
-import android.app.ActivityManager;
 import android.app.AppOpsManager;
 import android.app.usage.UsageEvents;
 import android.app.usage.UsageStatsManager;
@@ -24,14 +22,16 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/** Bildschirmzeit lesen und das Handy auf das Spiel festpinnen (Sperre). Alles bleibt auf dem Gerät. */
+/** Bildschirmzeit lesen und die Handysperre steuern (Sperre.java). Alles bleibt auf dem Gerät. */
 @CapacitorPlugin(name = "Handyzeit")
 public class Handyzeit extends Plugin {
     private static final Set<String> SOZIAL = new HashSet<>(Arrays.asList("com.zhiliaoapp.musically", "com.ss.android.ugc.trill", "com.instagram.android", "com.snapchat.android", "com.google.android.youtube", "com.facebook.katana", "com.twitter.android", "com.reddit.frontpage"));
 
     private boolean darf() {
         AppOpsManager m = (AppOpsManager) getContext().getSystemService(Context.APP_OPS_SERVICE);
-        return m.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), getContext().getPackageName()) == AppOpsManager.MODE_ALLOWED;
+        int uid = Process.myUid(); String ich = getContext().getPackageName();
+        int a = android.os.Build.VERSION.SDK_INT >= 29 ? m.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, uid, ich) : m.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, uid, ich);
+        return a == AppOpsManager.MODE_ALLOWED;
     }
 
     @PluginMethod
@@ -82,23 +82,44 @@ public class Handyzeit extends Plugin {
         call.resolve();
     }
 
-    private boolean fest() {
-        ActivityManager m = (ActivityManager) getContext().getSystemService(Context.ACTIVITY_SERVICE);
-        return m.getLockTaskModeState() != ActivityManager.LOCK_TASK_MODE_NONE;
+    /** Was fehlt noch, und welche Apps auf diesem Handy würden gesperrt? */
+    @PluginMethod
+    public void sperreInfo(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("nutzung", darf()); r.put("anzeige", Settings.canDrawOverlays(getContext()));
+        r.put("apps", new com.getcapacitor.JSArray(Sperre.ablenker(getContext())));
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void anzeigeErlauben(PluginCall call) {
+        try { getActivity().startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getContext().getPackageName()))); }
+        catch (Exception x) { try { getActivity().startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION)); } catch (Exception y) { } }
+        call.resolve();
     }
 
     @PluginMethod
     public void sperren(PluginCall call) {
-        Activity a = getActivity();
-        a.runOnUiThread(() -> { try { a.startLockTask(); call.resolve(); } catch (Exception x) { call.reject("Sperre geht nicht"); } });
+        double minuten = call.getDouble("minuten", 0.0);
+        if (!darf() || !Settings.canDrawOverlays(getContext())) { call.reject("Erlaubnis fehlt"); return; }
+        if (minuten <= 0) { call.reject("Keine Zeit angegeben"); return; }
+        try { getContext().startForegroundService(new Intent(getContext(), Sperre.class).putExtra("ms", (long) (minuten * 60000))); call.resolve(); }
+        catch (Exception x) { call.reject("Sperre geht nicht"); }
     }
 
     @PluginMethod
-    public void entsperren(PluginCall call) {
-        Activity a = getActivity();
-        a.runOnUiThread(() -> { try { if (fest()) a.stopLockTask(); } catch (Exception x) { } call.resolve(); });
+    public void entsperren(PluginCall call) { Sperre.grund = "spiel"; Sperre.an = false; getContext().stopService(new Intent(getContext(), Sperre.class)); call.resolve(); }
+
+    @PluginMethod
+    public void notausgang(PluginCall call) {
+        try { if (Sperre.an) getContext().startService(new Intent(getContext(), Sperre.class).setAction("not")); } catch (Exception x) { Sperre.an = false; getContext().stopService(new Intent(getContext(), Sperre.class)); }
+        call.resolve();
     }
 
     @PluginMethod
-    public void gesperrt(PluginCall call) { JSObject r = new JSObject(); r.put("an", fest()); call.resolve(r); }
+    public void gesperrt(PluginCall call) {
+        JSObject r = new JSObject(); long t = android.os.SystemClock.elapsedRealtime();
+        r.put("an", Sperre.an); r.put("rest", Sperre.an ? Sperre.rest() / 1000 : 0); r.put("not", Sperre.notEnde > 0 ? Math.max(1, (Sperre.notEnde - t) / 1000) : 0); r.put("grund", Sperre.grund);
+        call.resolve(r);
+    }
 }

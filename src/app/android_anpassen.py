@@ -6,15 +6,19 @@ if 'xmlns:tools' not in m: m = m.replace('<manifest ', '<manifest xmlns:tools="h
 nur = {'READ_STEPS', 'READ_DISTANCE', 'READ_SLEEP', 'READ_FLOORS_CLIMBED', 'READ_EXERCISE'}
 h = open('node_modules/@capgo/capacitor-health/android/src/main/AndroidManifest.xml', encoding='utf-8').read()
 weg = [p for p in re.findall(r'uses-permission android:name="(android\.permission\.health\.[A-Z0-9_]+)"', h) if p.split('.')[-1] not in nur]  # nur fragen, was wir wirklich brauchen
-extra = ['ACCESS_COARSE_LOCATION', 'ACCESS_FINE_LOCATION', 'ACTIVITY_RECOGNITION', 'POST_NOTIFICATIONS', 'SCHEDULE_EXACT_ALARM']
+extra = ['ACCESS_COARSE_LOCATION', 'ACCESS_FINE_LOCATION', 'ACTIVITY_RECOGNITION', 'POST_NOTIFICATIONS', 'SCHEDULE_EXACT_ALARM', 'SYSTEM_ALERT_WINDOW', 'FOREGROUND_SERVICE', 'FOREGROUND_SERVICE_SPECIAL_USE']
 z = ''.join('    <uses-permission android:name="android.permission.%s" />\n' % p for p in extra if 'permission.' + p not in m)
 z += '    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />\n'
 z += ''.join('    <uses-permission android:name="%s" tools:node="remove" />\n' % p for p in weg)
-z += '    <uses-feature android:name="android.hardware.location.gps" android:required="false" />\n    <queries><intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.HOME" /></intent></queries>\n'
+z += '    <uses-feature android:name="android.hardware.location.gps" android:required="false" />\n    <queries><intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.HOME" /></intent><intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent></queries>\n'
 m = m.replace('</manifest>', z + '</manifest>')
 m = m.replace('android:name=".MainActivity"', 'android:name=".MainActivity"\n            android:screenOrientation="portrait"', 1)
+m = m.replace('</application>', '''    <service android:name=".Sperre" android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Selbst gestartete Handypause: haelt Videos, soziale Netzwerke und Spiele bis zum Ende des Timers zu" />
+        </service>
+    </application>''')
 open(A + '/AndroidManifest.xml', 'w', encoding='utf-8').write(m)
-shutil.copy('src/app/java/Handyzeit.java', J + '/Handyzeit.java')
+for f in ('Handyzeit', 'Sperre'): shutil.copy('src/app/java/%s.java' % f, J + '/%s.java' % f)
 open(J + '/MainActivity.java', 'w').write('''package de.apokalypsestadt.app;
 
 import android.os.Bundle;
