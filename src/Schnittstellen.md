@@ -37,3 +37,17 @@ Im Spiel ist alles nachgestellt. Die echte Umsetzung wird nur in `api.js` eingeh
 
 ## Nachtrag 24.12.2026 (Version 3)
 Im Alltag-Modus laufen Timer, Fotos und Wege nicht mehr über die nachgestellten Teile von `api.js`, sondern über `alltag.js` (Funktionen `aufgabe` und `Weg`) und `Focus` in `extras.js`. Schritte, Strecken, Schlaf und Bildschirmzeit trägt der Spieler von Hand ein und sie zählen im Test wie AUTO. Mit einer App-Hülle (Capacitor) an diesen Stellen `Api.messung.pruefen` einhängen. Echtes GPS ist eingebaut (`Weg.da`), geht aber nur in der installierten Web-App auf eigenem Webspace, nicht auf claude.ai.
+
+## Nachtrag 25.12.2026 (Version 4): Was jetzt wirklich gebaut ist
+| Bereich | Web-App | iPhone-App | Android-App |
+|---|---|---|---|
+| Live-Standort + Autofahr-Schutz | ja (Tempo und Bewegungssensor) | ja (Tempo und Schrittzähler) | ja (Tempo und Schrittzähler) |
+| Schritte, Strecke, Stockwerke | eintragen | aus dem Schrittzähler des iPhones | Health Connect |
+| Schlaf, Training | eintragen | nur mit Apple Health, das geht mit kostenlosem Apple-Konto über SideStore nicht | Health Connect |
+| Bildschirmzeit, Entsperrungen | eintragen | eintragen (Apple gibt die Zahlen nicht heraus) | wird gelesen, nach Freigabe in den Einstellungen |
+| Handysperre | nein | nein | App anpinnen, Aufhören nur mit Code. Notausgang von Android: hochwischen und halten |
+| Nachricht, wenn der Timer um ist | nein | ja | ja |
+| Foto-Prüfung durch KI | nein | nein | nein |
+| Freunde, Server, Konto | nein | nein | nein |
+
+Einhängepunkte im Spiel: `geraet.js` (Funktion `wert(aufgabe)`), Technik in `app/bruecke.js`.

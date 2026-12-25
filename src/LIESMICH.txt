@@ -1,35 +1,49 @@
-Apokalypse-Stadt – Quellcode der Testversion (Stand 24.12.2026, Version 3)
+Apokalypse-Stadt – Quellcode (Stand 25.12.2026, Version 4)
+Repo: https://github.com/lalbrecht1305-oss/apokalypse-stadt  (Zweig main ist immer der neueste Stand)
+Web-App: https://lalbrecht1305-oss.github.io/apokalypse-stadt/
+Handy-Dateien: https://github.com/lalbrecht1305-oss/apokalypse-stadt/releases/tag/test
 
 So baut man das Spiel neu (für Claude):
-1. Projektordner anlegen, diesen Ordner als src/ hineinlegen.
-2. npm i three@0.149.0 @fontsource/barlow @fontsource/barlow-condensed
-3. python3 src/bauen.py  ->  dist/Apokalypse-Stadt Testversion.html (offline, alles drin),
-   dist/online.html (für das Artifact, three.js vom CDN), dist/PWA/ (installierbare Web-App).
+1. Repo klonen, npm install (oder npm ci)
+2. python3 src/bauen.py  ->  dist/PWA (Web-App) und dist/App (Inhalt der Handy-Apps)
+3. Hochladen nach main veröffentlicht die Web-App von selbst.
+   Neue iPhone-Datei:  Zahl in src/app/BAU erhöhen          (.github/workflows/iphone.yml)
+   Neue Android-Datei: Zahl in src/app/BAU_ANDROID erhöhen   (.github/workflows/android.yml)
+   Test im simulierten iPhone / Android: src/app/SIMULATOR bzw. src/app/EMULATOR erhöhen,
+   danach liegen Simulator.zip / Emulator.zip mit Bildern und Mitschrift im Release "test".
 Reihenfolge der Skripte: reihenfolge.txt. Es gibt keine Module, alles liegt in einem gemeinsamen Skript.
 
 Dateien
 - defs.js        Gebäude, 80 Aufgaben, Überlebende, Gäste, Deko, Kosten, Schonfristen, Saison
-- state.js       Spiellogik: Belohnung, Tagesziel, Verfall, Wünsche, Expeditionen, Fernreise, Tausch, Spielstand
-- api.js         Schnittstellen (Messung, Foto, Freunde, Server), simuliert. Siehe Schnittstellen.md
-- icons.js       eigene SVG-Symbole und Porträts
-- gfx.js         Texturen, Schnee-/Moos-/Licht-Shader, Builder (backt Teile zu wenigen Netzen)
-- models.js      alle 3D-Modelle: Gebäude Stufe 1-5, Ruinen, Mauer, Häuser, Deko
-- city.js        Stadt-Szene: Gelände, Tageszeit, Wetter, Figuren, Partikel, Effekte, Kamera
-- map.js         Karte von Moringen in 3D, Nebel, Wegsuche, Ziel-Karte, Basis
-- world.js       Weltkarte in 2D (Canvas), Fernreise
-- ui.js          Oberfläche; extras.js Töne, echter Fokus-Timer, Zeitraffer, Saison-Pass, Besuche
-- alltag.js      Alltag-Modus (echte Tage, Vorschläge, Kalender, Fotos, echte Wege, Notizen) und Cloud (Abgleich online)
-- main.js        Tutorial, Start, Bildqualität, Eingabe, PWA
-- style.css, body.html, pwa/ (Manifest, Service Worker, Symbole)
-- moringen.json  Kartendaten, neu holen mit kartendaten_holen.py (OpenStreetMap, ODbL)
-- welt.json      Weltdaten, neu bauen mit weltdaten_bauen.js (Natural Earth gemeinfrei, GeoNames CC BY 4.0)
-- sim.js         spielt 4 Spielertypen über 42 Tage durch, zum Prüfen der Balance: node src/sim.js
-- test_funktionen.js, test_dauer.js   Playwright-Tests (Funktionen + PWA offline, Zufallsklicks auf 4 Größen)
-- test_alltag.js  Alltag-Modus im iPhone-Format mit vorgespulter Uhr und nachgebauter Datenbank (NODE_PATH auf playwright setzen, im Projektordner starten)
+- state.js       Spiellogik: Belohnung, Tagesziel, Verfall, Wünsche, Expeditionen, Fernreise, Tausch, Spielstand, Nebel, TABU (Orte, die nie Ziel sein dürfen)
+- geo.js         Wohnort, Kartenkacheln, echte Ziele rund um den Wohnort, Ortssuche, Umland
+- lauf.js        Live-Standort, Schritte, Autofahr-Schutz
+- ort.js         Wohnort wählen, Laufweite, alten Stand per Code übernehmen
+- geraet.js      Messwerte des Handys (nur in der echten App)
+- app/           bruecke.js (Verbindung zur Handy-Technik), java/Handyzeit.java (Android: Bildschirmzeit, Sperre),
+                 ios_anpassen.py, android_anpassen.py, selbstlauf.js (spielt im Simulator von selbst)
+- api.js         nachgestellte Teile (Mitspieler). Siehe Schnittstellen.md
+- icons.js, gfx.js, models.js, city.js   Symbole, Shader, 3D-Modelle, Stadt-Szene
+- map.js         Karte: MapLibre mit OpenFreeMap-Kacheln, darin three.js für Häuser, Ziele und Figur
+- world.js       Weltkarte in 2D, Fernreise
+- ui.js, extras.js, alltag.js, main.js   Oberfläche; Töne, Timer, Handysperre; Alltag-Modus; Tutorial und Start
+- daten/orte.json  76.480 deutsche Orte (GeoNames, CC BY 4.0), neu bauen mit orte_bauen.py
+- welt.json      Weltdaten, neu bauen mit weltdaten_bauen.js
+
+Tests (export NODE_PATH=<Ordner mit playwright>, vorher bauen; BILDER=ordner legt Bilder ab)
+- test_lauf.js        Autofahr-Schutz: gehen, rennen, Auto, Stau, Rad, gesperrtes Handy
+- test_karte.js       Karte, Wohnort, alter Spielstand, Funkspruch zu Fuß und mit dem Auto
+- test_alltag.js      echte Tage, Timer, Foto, Wege, zweites Gerät
+- test_tage.js        30 Tage nur mit den Vorschlägen, Gedenkorte
+- test_grafik.js      Handy wirft die 3D-Grafik weg
+- test_funktionen.js, test_dauer.js   alle Funktionen, offline, 880 Zufallsklicks
+- sim.js              Balance: 4 Spielertypen über 42 Tage
+- probespiel.js       spielt 9 Tage wie ein Neuling und schreibt jeden Bildschirm als Text und Bild mit
 
 Wichtig
-- Zwei Modi: G.echt.an = true (Alltag) oder false (Probieren, alles nachgestellt, Tage per Knopf). Abfragen immer über Alltag.an().
-- Bildrate anzeigen: Mehr > Bildrate anzeigen, oder Adresse mit #fps am Ende öffnen.
-- Online-Fassung: Artifact braucht die Fähigkeiten db, user und ui. Spielstand liegt unter data/users/<id>/stand, Notizen unter notizen/<id>.
+- Zwei Modi: G.echt.an = true (Alltag) oder false (Probieren). Abfragen immer über Alltag.an().
 - Spielstand-Schlüssel nie ändern (apokalypse-stadt-test-v1), neue Felder in load() mit Standardwert ergänzen.
-- Nach Änderungen an der Balance immer sim.js laufen lassen.
+- Nach Änderungen an der Balance immer sim.js und test_tage.js laufen lassen.
+- Android: Der Test-Schlüssel liegt nur im Zwischenspeicher von GitHub (Name test-schluessel-1). Ist er weg (nach 7 Tagen ohne Bau),
+  gibt es einen neuen, und die alte App muss vorher gelöscht werden. Dann vorher den Spielstand-Code kopieren.
+- Nie Standortdaten, Gesundheitsdaten oder Spielstände ins öffentliche Repo legen.
