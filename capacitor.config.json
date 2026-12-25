@@ -3,7 +3,22 @@
   "appName": "Apokalypse-Stadt",
   "webDir": "dist/App",
   "backgroundColor": "#0f1a20",
-  "ios": { "contentInset": "never", "scrollEnabled": false, "backgroundColor": "#0f1a20", "preferredContentMode": "mobile" },
-  "android": { "backgroundColor": "#0f1a20" },
-  "server": { "iosScheme": "capacitor", "androidScheme": "https" }
+  "ios": {
+    "contentInset": "never",
+    "scrollEnabled": false,
+    "backgroundColor": "#0f1a20",
+    "preferredContentMode": "mobile"
+  },
+  "android": {
+    "backgroundColor": "#0f1a20"
+  },
+  "server": {
+    "iosScheme": "capacitor",
+    "androidScheme": "https"
+  },
+  "plugins": {
+    "SystemBars": {
+      "style": "DARK"
+    }
+  }
 }

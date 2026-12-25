@@ -25,6 +25,13 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle b) {
         registerPlugin(Handyzeit.class);
         super.onCreate(b);
+        int dunkel = 0xFF0F1A20;
+        getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(dunkel));
+        ((android.view.View) getBridge().getWebView().getParent()).setBackgroundColor(dunkel);
+        getBridge().getWebView().setBackgroundColor(dunkel);
+        androidx.core.view.WindowInsetsControllerCompat w = androidx.core.view.WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+        w.setAppearanceLightStatusBars(false);
+        w.setAppearanceLightNavigationBars(false);
     }
 }
 ''')
