@@ -59,7 +59,7 @@ const Alltag = (() => {
     const l = BUILDINGS.filter(b => G.b[b.id].built && !G.today.buildings.includes(b.id)).map(b => {
       const st = G.b[b.id], left = graceDays(b.id) - daysSince(b.id), wild = st.status === 'verwildert';
       const ts = offers(b.id).filter(t => !taskDoneToday(t.id) && !zuFrueh(t.id) && !(t.pruef === 'ehrlich' && G.today.ehrlich >= MAX_EHRLICH)).map(t => ({ t, p: (t.leicht ? 2 : 0) + (t.pruef !== 'ehrlich' ? 1.5 : 0) - (t.draussen && h > 19 ? 2 : 0) - (FRUEH.includes(t.id) && h > 11 ? 4 : 0) })).sort((x, y) => y.p - x.p);
-      return ts.length && { b, ts, p: (wild ? 8 : left <= 0 ? 5 : left === 1 ? 1 : 0) + (w && w.b === b.id ? 3 : 0), grund: wild ? st.level > 1 ? 'rettet die Stufe' : 'holt das Gebäude zurück' : left <= 0 && st.puffer ? 'sonst verwildert es morgen' : w && w.b === b.id ? 'Wunsch von ' + S[w.sid].name : left <= 0 ? 'heute dran' : '' };
+      return ts.length && { b, ts, p: (wild ? 8 : left <= 0 ? st.puffer ? 8 : 5 : left === 1 ? 1 : 0) + (w && w.b === b.id ? 3 : 0), grund: wild ? st.level > 1 ? 'rettet die Stufe' : 'holt das Gebäude zurück' : left <= 0 && st.puffer ? 'sonst verwildert es morgen' : w && w.b === b.id ? 'Wunsch von ' + S[w.sid].name : left <= 0 ? 'heute dran' : '' };
     }).filter(Boolean).sort((x, y) => y.p + y.ts[0].p - x.p - x.ts[0].p), aus = [];
     // Fürs Tagesziel zählt nur eine Ehrlich-Aufgabe: also höchstens eine vorschlagen, sonst reicht die Liste nicht fürs Ziel
     l.forEach(x => { if (aus.length > 2) return; const c = ehr ? x.ts.find(q => q.t.pruef !== 'ehrlich') : x.ts[0]; if (!c) return; if (c.t.pruef === 'ehrlich') ehr++; aus.push({ b: x.b, t: c.t, grund: x.grund }); });
@@ -147,7 +147,7 @@ const Alltag = (() => {
     document.addEventListener('visibilitychange', () => { Lauf.passe(); if (!document.hidden) setTimeout(pruefen, 400); }); window.addEventListener('pageshow', () => setTimeout(pruefen, 400));
     if (G.tutorial.done && !G.echt.an && !G.echt.gefragt && G.stats.tasks > 0) setTimeout(() => { if (frei()) angebot(); }, 1200); else setTimeout(pruefen, 1200);
   }
-  return { init, an, starten, angebot, aufgabe, zuFrueh, pruefen, bisMorgen, vorschlagHtml, kalenderHtml, albumHtml, notizHtml, bindNotiz, chips, Weg, heute };
+  return { vorschlaege, init, an, starten, angebot, aufgabe, zuFrueh, pruefen, bisMorgen, vorschlagHtml, kalenderHtml, albumHtml, notizHtml, bindNotiz, chips, Weg, heute };
 })();
 
 // ===== Spielstand online sichern (nur in der Online-Fassung auf claude.ai) =====
