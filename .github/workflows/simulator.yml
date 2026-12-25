@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mac: [macos-26-intel, macos-26]
+        mac: [macos-26-intel]
     runs-on: ${{ matrix.mac }}
     timeout-minutes: 45
     steps:
@@ -25,7 +25,9 @@ jobs:
           python3 - <<'P'
           p='dist/App/index.html'; s=open(p,encoding='utf-8').read(); s=s.replace('</body>','<script>'+open('src/app/selbstlauf.js',encoding='utf-8').read()+'</script></body>'); open(p,'w',encoding='utf-8').write(s)
           P
-          npx cap add ios && python3 src/app/ios_anpassen.py && npx cap sync ios
+          npx cap add ios
+          python3 src/app/ios_anpassen.py
+          npx cap sync ios
           if [ -d ios/App/App.xcworkspace ]; then W="-workspace ios/App/App.xcworkspace"; else W="-project ios/App/App.xcodeproj"; fi
           xcodebuild $W -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build > bau.log 2>&1 || { grep -n "error:" bau.log | head; tail -30 bau.log; exit 1; }
       - name: Starten und fotografieren
@@ -37,7 +39,7 @@ jobs:
           xcrun simctl location $U set 51.69915,9.87107
           xcrun simctl privacy $U grant location de.apokalypsestadt.app; xcrun simctl privacy $U grant motion de.apokalypsestadt.app || true
           xcrun simctl launch --console-pty $U de.apokalypsestadt.app > app.log 2>&1 &
-          mkdir -p b; for i in 1 2 3 4 5 6 7 8; do sleep 22; xcrun simctl io $U screenshot b/$i.png || true; done
+          mkdir -p b; for i in 1 2 3 4 5 6 7 8 9 10 11 12; do sleep 25; xcrun simctl io $U screenshot b/$i.png || true; done
           tail -60 app.log; zip -qr Simulator.zip b app.log
       - name: Bereitstellen
         env: { GH_TOKEN: '${{ github.token }}' }
