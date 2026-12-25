@@ -1,0 +1,39 @@
+# Schnittstellen für später (Phase 5, vorbereitet am 23.12.2026)
+
+Im Spiel ist alles nachgestellt. Die echte Umsetzung wird nur in `api.js` eingehängt, mit `Api.setze(name, umsetzung)`. Der Rest des Spiels bleibt gleich. **Hier ist noch nichts davon gebaut.**
+
+## Verträge
+| Name | Funktion | Bekommt | Gibt zurück |
+|---|---|---|---|
+| messung | `pruefen(aufgabe, menge)` | Aufgabe aus `defs.js` | `{ ok, menge, quelle }` oder `{ ok: false, grund }` |
+| foto | `pruefen(aufgabe, menge)` | Aufgabe mit `foto` (was zu sehen sein soll) | `{ ok, sicherheit }` oder `{ ok: false, grund }` |
+| freunde | `koppeln()`, `rangliste(punkte)`, `siedlung(punkte)` | eigene Punkte | Liste `[{ n, s, me }]`, sortiert |
+| server | `melden(ereignis)` | geprüfte Aufgabe | `{ ok }` |
+
+`Api` fängt ab: zu lange Antworten, Fehler, unsinnige oder zu kleine Messwerte. Achtung: `rangliste` und `siedlung` antworten in der Testversion sofort; mit echtem Server muss das Spiel sie vorher laden und zwischenspeichern.
+
+## Was die Handys wirklich hergeben (geprüft 23.12.2026)
+| Bereich | Android | iPhone | Sicherheit der Aussage |
+|---|---|---|---|
+| Schritte, Strecke, Training, Stockwerke, Schlaf | Health Connect hat dafür Datentypen mit je eigener Erlaubnis | Apple Health (HealthKit) | Android: in der offiziellen Doku nachgelesen. iPhone: allgemein bekannt, vor dem Bau nachlesen |
+| Bildschirmzeit | `UsageStatsManager` (Nutzer muss es in den Einstellungen erlauben) | **Größte Hürde:** Entwickler berichten in Apples Forum, dass die Zahlen die geschützte Anzeige von Apple nicht verlassen | iPhone: Berichte von Entwicklern, keine Aussage von Apple gefunden. In der EU gelten evtl. andere Regeln, extra prüfen |
+| Anrufe (Oma anrufen) | nicht geprüft | nicht geprüft | bleibt Ehrlich-Aufgabe |
+
+**Folgen**
+- Eine reine Web-App (PWA) kommt nicht an Health-Daten. Es braucht eine App-Hülle, z. B. Capacitor. Dafür gibt es fertige Health-Plugins, und der jetzige Code kann drin bleiben.
+- Stadtmauer auf dem iPhone: Plan B ist der Fokus-Timer (Handy liegt weg, App bleibt offen), der läuft schon.
+
+## Server (Vorschlag, klein anfangen)
+- Tabellen: `spieler` (id, name, ort_grob), `freunde` (a, b), `siedlung` (saison, spieler), `ereignis` (spieler, tag, aufgabe, menge, pruefart), `stand` (spieler, tag, stadt als JSON für Besuche).
+- **Punkte rechnet der Server** aus den Ereignissen, nie das Handy, sonst kann man schummeln.
+- Tagesgrenzen (`max`, 1x pro Aufgabe und Tag) gelten auch auf dem Server.
+- Datenschutz: nie den genauen Standort speichern oder Freunden zeigen, Fotos bleiben auf dem Handy, nur das Ergebnis geht raus. Bei Nutzern unter 16 an die Einwilligung der Eltern denken (DSGVO, vor dem Start rechtlich klären).
+
+## Reihenfolge, die ich empfehle
+1. App-Hülle mit Capacitor und echte Schritte (größter Aha-Effekt, kein Server nötig)
+2. Server mit Konto, Freunden und Rangliste
+3. Foto-Check auf dem Handy, erst mit 3 einfachen Motiven (Bett, Teller, Bücher)
+4. Bildschirmzeit: zuerst Android
+
+## Nachtrag 24.12.2026 (Version 3)
+Im Alltag-Modus laufen Timer, Fotos und Wege nicht mehr über die nachgestellten Teile von `api.js`, sondern über `alltag.js` (Funktionen `aufgabe` und `Weg`) und `Focus` in `extras.js`. Schritte, Strecken, Schlaf und Bildschirmzeit trägt der Spieler von Hand ein und sie zählen im Test wie AUTO. Mit einer App-Hülle (Capacitor) an diesen Stellen `Api.messung.pruefen` einhängen. Echtes GPS ist eingebaut (`Weg.da`), geht aber nur in der installierten Web-App auf eigenem Webspace, nicht auf claude.ai.

@@ -1,0 +1,157 @@
+// ===== Extras: Sound, Fokus-Timer, Wochenrückblick, Saison-Pass =====
+const Sound = (() => {
+  let ctx = null;
+  function c() { if (!ctx) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { ctx = null; } } return ctx; }
+  function tone(f, t0, dur, type, vol) {
+    const a = c(); if (!a) return;
+    const o = a.createOscillator(), g = a.createGain();
+    o.type = type || 'sine'; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, a.currentTime + t0);
+    g.gain.exponentialRampToValueAtTime(vol || 0.15, a.currentTime + t0 + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + t0 + dur);
+    o.connect(g); g.connect(a.destination); o.start(a.currentTime + t0); o.stop(a.currentTime + t0 + dur + 0.05);
+  }
+  const SFX = {
+    tap: () => tone(520, 0, 0.08, 'triangle', 0.08),
+    reward: () => { [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.08, 0.25, 'triangle', 0.12)); },
+    rescue: () => { [392, 523, 659, 784, 659, 784].forEach((f, i) => tone(f, i * 0.11, 0.3, 'square', 0.06)); },
+    day: () => { tone(220, 0, 0.5, 'sine', 0.12); tone(330, 0.15, 0.6, 'sine', 0.1); },
+    fail: () => { tone(300, 0, 0.2, 'sawtooth', 0.06); tone(200, 0.18, 0.35, 'sawtooth', 0.06); },
+    tick: () => tone(880, 0, 0.04, 'square', 0.03),
+    build: () => { for (let i = 0; i < 7; i++) { tone(170 + (i % 2) * 40, i * 0.27, 0.07, 'square', 0.05); tone(900, i * 0.27, 0.03, 'triangle', 0.05); } },
+    up: () => { for (let i = 0; i < 9; i++) tone(262 * Math.pow(2, i / 6), i * 0.06, 0.18, 'triangle', 0.08); },
+    fanfare: () => { [[523, 0], [523, 0.13], [523, 0.26], [698, 0.39], [880, 0.62], [1047, 0.8]].forEach(([f, t]) => { tone(f, t, 0.32, 'triangle', 0.12); tone(f / 2, t, 0.32, 'sine', 0.08); }); },
+  };
+  function play(n) { if (G && G.muted) return; try { const a = c(); if (a && a.state === 'suspended') a.resume(); SFX[n] && SFX[n](); } catch (e) { } }
+  return { play };
+})();
+
+// Echter Fokus-Timer. Läuft nach der Uhr weiter, auch wenn das Handy gesperrt wird oder der Browser die Seite wegwirft.
+// Ob jemand nur gesperrt oder die App gewechselt hat, kann eine Web-App nicht sehen. Deshalb fragt sie am Ende nach.
+const Focus = (() => {
+  let offen = false, letzter = Date.now(), wach = null; const $ = id => document.getElementById(id);
+  const fmtT = s => { s = Math.max(0, Math.ceil(s)); return (s >= 3600 ? Math.floor(s / 3600) + ':' : '') + String(Math.floor(s / 60) % 60).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
+  const left = () => (G.timer.end - Date.now()) / 1000, jetzt = () => Math.floor((Date.now() - G.timer.start) / 6e4);
+  function start(t, mins) {
+    if (G.timer) return UI.toast('Es läuft schon ein Timer.'); G.timer = { t: t.id, menge: mins, start: Date.now(), end: Date.now() + mins * 6e4, weg: false }; letzter = Date.now(); save(); Sound.play('up'); zeigen(); wachhalten();
+  }
+  function wachhalten() { try { if (navigator.wakeLock && !document.hidden) navigator.wakeLock.request('screen').then(w => { wach = w; }, () => { }); } catch (e) { } }
+  function schluss() { G.timer = null; offen = false; try { wach && wach.release(); } catch (e) { } wach = null; }
+  function zeigen() {
+    const q = G.timer; if (!q) return; const t = T[q.t], ges = (q.end - q.start) / 1000; offen = true;
+    UI.modal('<h2>' + t.name + '</h2><p class="sub">Timer über ' + Math.round(ges / 60) + ' Minuten</p><div class="big" id="ftime" style="font-size:84px;margin:22px 0 12px"></div><div class="meter" style="height:12px"><i id="fbar" style="background:var(--bl)"></i></div>' +
+      '<p class="t" style="margin-top:12px">' + (Alltag.an() ? 'Du kannst das Handy sperren und weglegen, der Timer läuft weiter. Klingeln kann er nur, solange das Spiel offen ist.' : 'Läuft wirklich. Zum Ausprobieren kannst du die Zeit überspringen.') + '</p>' +
+      '<button class="btn sec2" id="mclose">Weiterlaufen lassen</button>' + (Alltag.an() ? '' : '<button class="btn sec2" id="fskip">Test: Zeit überspringen</button>') + '<button class="btn red" id="fstop">Aufhören</button>');
+    $('mclose').onclick = () => { offen = false; UI.closeModal(); Alltag.chips(); }; if ($('fskip')) $('fskip').onclick = () => { G.timer.end = Date.now(); tick(); };
+    $('fstop').onclick = () => { const m = frueh(); schluss(); save(); Alltag.chips(); if (m) return UI.finishTaskPublic(t.id, m); UI.closeModal(); Sound.play('fail'); UI.toast('Timer beendet, zu kurz für eine Belohnung.'); }; anzeige();
+  }
+  // Früher aufgehört: Zählt, was schon geschafft ist, wenn die Mindestzeit erreicht ist
+  function frueh() { const t = T[G.timer.t], m = Math.min(jetzt(), G.timer.menge); return t.typ === 'mess' && m >= t.min ? Math.floor(m / t.step) * t.step : 0; }
+  function anzeige() { if (!offen || !$('ftime') || !G.timer) return; const q = G.timer, l = left(); $('ftime').textContent = fmtT(l); $('fbar').style.width = Math.min(100, (1 - l * 1000 / (q.end - q.start)) * 100) + '%'; const m = frueh(), txt = m ? 'Aufhören, ' + m + ' Min. zählen' : 'Aufhören'; if ($('fstop').textContent !== txt) $('fstop').textContent = txt; }
+  function tick() {
+    const n = Date.now(); if (!G || !G.timer) { letzter = n; return; } if (n - letzter > 8000) G.timer.weg = true; letzter = n; if (left() > 0) { anzeige(); return; }
+    if (!document.hidden && (offen || !$('modal').classList.contains('open')) && !Tutorial.active && !MapView.walking) faellig();
+  }
+  // Abgelaufener Timer? Dann Belohnung oder ehrliche Nachfrage. Gibt true zurück, wenn etwas zu klären war.
+  function faellig() {
+    if (!G.timer || left() > 0) return false; const q = G.timer, t = T[q.t], fertig = () => { schluss(); save(); Alltag.chips(); UI.finishTaskPublic(q.t, t.typ === 'fest' ? 0 : q.menge); };
+    if (!t) { schluss(); save(); return false; } if (!q.weg) { fertig(); return true; } offen = false; Sound.play('day');
+    UI.modal(UI.hero(icon('uhr'), 'blue') + '<h2>Zeit ist um!</h2><p class="t">' + t.name + ', ' + Math.round((q.end - q.start) / 6e4) + ' Minuten. Dein Handy war zwischendurch aus oder woanders. Hast du es durchgezogen?</p><button class="btn" id="fja">' + icon('haken') + 'Ja, hab ich</button><button class="btn sec2" id="fnein">Nein, diesmal nicht</button>');
+    $('fja').onclick = fertig; $('fnein').onclick = () => { schluss(); save(); UI.closeModal(); Alltag.chips(); UI.toast('Ehrlich, stark. Nächstes Mal.'); }; return true;
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && G && G.timer) { wachhalten(); tick(); } });
+  return { start, zeigen, tick, faellig, rest: () => G && G.timer && !Tutorial.active ? fmtT(left()) : '', neuGeladen() { if (G.timer) G.timer.weg = true; }, get running() { return !!(G && G.timer); } };
+})();
+
+// Wochenrückblick: spielt die gespeicherten Tages-Schnappschüsse als Zeitraffer ab
+const Timelapse = (() => {
+  let running = false;
+  const $ = id => document.getElementById(id);
+  function play() {
+    if (running) return;
+    const frames = G.history.slice(-7).concat([snapshot()]);
+    if (frames.length < 2) { UI.toast('Beende erst mindestens einen Tag, dann gibt es etwas zu sehen.'); return; }
+    running = true; UI.setView('city'); UI.closeSheet();
+    ['top', 'goal', 'nav', 'citytools'].forEach(id => $(id).style.visibility = 'hidden');
+    City.home(); City.ctl.tr *= 0.88; const zeit = G.settings.zeit;
+    const ov = document.createElement('div'); ov.id = 'tl'; ov.innerHTML = '<button id="tlx">Überspringen</button><div class="tlday" id="tlday"></div><div class="tlbar">' + frames.map(() => '<i></i>').join('') + '</div>'; $('app').appendChild(ov); City.spin(true); City.showLabels(false);
+    let i = 0, tm = 0; const show = () => {
+      if (i >= frames.length) return end(frames, zeit);
+      const f = frames[i], real = G, prev = frames[i - 1]; G = Object.assign(JSON.parse(JSON.stringify(real)), { day: f.day, schutz: f.schutz, deko: f.deko || [], b: f.b, surv: f.surv, today: Object.assign(freshToday(), { buildings: f.done }) }); City.refresh(); City.showLabels(false); G = real;
+      if (prev) BUILDINGS.forEach(d => { const a = prev.b[d.id], c = f.b[d.id]; if (c.built && !a.built) City.effect('bau', d.id); else if (c.level > a.level) City.effect('up', d.id); else if (c.level < a.level) City.effect('down', d.id); });
+      $('tlday').innerHTML = 'Tag ' + f.day + '<small>' + (f.n ? UI.plural(f.n, 'Aufgabe', 'Aufgaben') + ', ' + UI.plural(f.done.length, 'Bereich', 'Bereiche') : 'Nichts gemacht, die Natur wächst') + '</small>'; ov.querySelectorAll('.tlbar i')[i].className = 'on'; Sound.play('tick'); i++; tm = setTimeout(show, 2300);
+    }; $('tlx').onclick = () => { clearTimeout(tm); end(frames, zeit); }; show();
+  }
+  function end(frames) {
+    City.spin(false); City.refresh(); City.showLabels(true); City.home();
+    const ov = $('tl'); if (ov) ov.remove();
+    ['top', 'goal', 'nav', 'citytools'].forEach(id => $(id).style.visibility = '');
+    running = false;
+    const first = frames[0], last = frames[frames.length - 1];
+    let lv0 = 0, lv1 = 0; BUILDINGS.forEach(b => { if (first.b[b.id].built) lv0 += first.b[b.id].level; if (last.b[b.id].built) lv1 += last.b[b.id].level; });
+    let n = 0; frames.forEach(f => n += f.n); const d = lv1 - lv0; UI.modal(UI.hero(icon('film'), 'gold') + '<h2>Deine Woche</h2><p class="sub">Tag ' + first.day + ' bis Tag ' + last.day + '</p><div class="card" style="background:var(--p2)"><div class="lb"><span class="nm">Aufgaben geschafft</span><span class="rw">' + n + '</span></div><div class="lb"><span class="nm">Gebäudestufen</span><span class="rw">' + (d > 0 ? '+' : '') + d + '</span></div><div class="lb"><span class="nm">Beste Serie gerade</span><span class="rw">' + UI.plural(G.streak, 'Tag', 'Tage') + '</span></div></div><p class="sub" style="margin-top:10px">In der echten App wird daraus ein Hochkant-Video, das du direkt posten kannst.</p><button class="btn" id="mclose">Fertig</button>');
+    $('mclose').onclick = UI.closeModal;
+  }
+  return { play };
+})();
+
+// Saison-Pass: kostenlose Spur mit Belohnungen, Premium-Spur nur Kosmetik
+const Pass = (() => {
+  const STEP = 400, MAX = 20; // passt zu einer Saison: normaler Spieler schafft Stufe 20 kurz vor Schluss
+  const FREE = [{ holz: 80 }, { stein: 80 }, { schrott: 3 }, { holz: 60, stein: 60 }, { schrott: 5 }];
+  const PREMIUM = ['Rostiges Blechdach', 'Graffiti-Mauer', 'Lichterkette', 'Neon-Schild „Moringen“', 'Schrott-Statue', 'Wachhund', 'Funkturm in Gold', 'Schnee-Skin', 'Lagerfeuer XL', 'Motorrad vor dem Haus'];
+  function xp() { return G.stats.tasks * 20 + G.verifiedPoints; }
+  function level() { return Math.min(MAX, Math.floor(xp() / STEP)); }
+  function reward(l) { return l === 20 ? { holz: 400, stein: 400, schrott: 25 } : l === 10 ? { holz: 150, stein: 150, schrott: 10 } : FREE[(l - 1) % FREE.length]; }
+  function open() { let n = 0; for (let l = 1; l <= level(); l++) if (!G.pass.claimed.includes(l)) n++; return n; }
+  function claim(l) {
+    if (l > level() || G.pass.claimed.includes(l)) return null;
+    const r = reward(l); G.res.holz += r.holz || 0; G.res.stein += r.stein || 0; G.res.schrott += r.schrott || 0;
+    G.pass.claimed.push(l); save(); return r;
+  }
+  function html() {
+    const L = level(), x = xp();
+    let h = '<div class="card"><h3>Saison-Pass <span class="pill yellow">Stufe ' + L + ' von ' + MAX + '</span></h3><div class="meter"><i style="width:' + (L < MAX ? (x % STEP) / STEP * 100 : 100) + '%;background:var(--or)"></i></div><p class="sub" style="margin-top:6px">' + (L < MAX ? (STEP - x % STEP) + ' XP bis Stufe ' + (L + 1) + '. Jede Aufgabe bringt XP.' : 'Alles freigespielt!') + '</p><div class="pass">';
+    for (let l = 1; l <= MAX; l++) { const r = reward(l), got = G.pass.claimed.includes(l), can = l <= L && !got; h += '<div class="ptile' + (l <= L ? ' on' : '') + '"><div class="pl">' + l + '</div><button class="pf0' + (can ? ' can' : got ? ' got' : '') + '" ' + (can ? 'data-claim="' + l + '" aria-label="Stufe ' + l + ' abholen"' : 'disabled') + '>' + (got ? icon('haken') : ['holz', 'stein', 'schrott'].filter(k => r[k]).map(k => '<span>' + r[k] + icon(k) + '</span>').join('')) + '</button><div class="pp">' + PREMIUM[(l - 1) % PREMIUM.length] + '</div></div>'; }
+    h += '</div><p class="sub" style="margin-top:4px">Oben kostenlos für alle. Lila ist die Premium-Spur: nur Aussehen, nie Fortschritt (hier noch gesperrt).</p></div>';
+    return h;
+  }
+  return { html, claim, level, open };
+})();
+
+// Freunde besuchen: zeigt eine (in der Testversion erfundene) Stadt eines Mitspielers
+const Visit = (() => {
+  let on = false;
+  const $ = id => document.getElementById(id);
+  function fake(name) {
+    const r = rng([...name].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) + G.day);
+    const b = {}, surv = {};
+    BUILDINGS.forEach(d => {
+      const built = d.start || r() < 0.65, level = built ? 1 + Math.floor(r() * Math.min(5, 1 + G.day / 2)) : 1;
+      const wild = built && r() < 0.25;
+      b[d.id] = { built, level, status: wild ? 'verwildert' : 'ok', lastDay: wild ? G.day - 4 : G.day };
+    });
+    SURVIVORS.forEach(s => { const res = r() < 0.5; surv[s.id] = { rescued: res, house: res && r() < 0.8, unhappy: 0 }; });
+    return { b, surv, schutz: Math.round(20 + r() * 70), deko: DEKO.filter(() => r() < Math.min(0.6, G.day / 40)).map(d => d.id) };
+  }
+  function show(name) {
+    if (on) return; on = true;
+    UI.setView('city'); UI.closeSheet();
+    const f = fake(name), real = G;
+    G = Object.assign(JSON.parse(JSON.stringify(real)), { b: f.b, surv: f.surv, schutz: f.schutz, deko: f.deko, today: { done: [], buildings: [], ehrlich: 0, walked: 0, goalPaid: false } });
+    City.refresh(); G = real;
+    ['top', 'goal', 'nav', 'citytools'].forEach(id => $(id).style.visibility = 'hidden');
+    const ov = document.createElement('div'); ov.id = 'visit';
+    let lv = 0; BUILDINGS.forEach(d => { if (f.b[d.id].built) lv += f.b[d.id].level; });
+    const wild = BUILDINGS.filter(d => f.b[d.id].built && f.b[d.id].status === 'verwildert').map(d => d.name);
+    ov.innerHTML = '<div class="vbar"><b>Stadt von ' + name + '</b><span>' + lv + ' Gebäudestufen, ' + f.schutz + ' % Schutz' + (wild.length ? '. Verwildert: ' + wild.join(', ') : '') + '</span><button class="btn sec2" id="vback">Zurück zu deiner Stadt</button></div>';
+    $('app').appendChild(ov); City.showLabels(false); City.spin(true); Sound.play('tap');
+    $('vback').onclick = back;
+  }
+  function back() {
+    on = false; City.spin(false); City.refresh(); City.showLabels(true);
+    const ov = $('visit'); if (ov) ov.remove();
+    ['top', 'goal', 'nav', 'citytools'].forEach(id => $(id).style.visibility = '');
+  }
+  return { show };
+})();

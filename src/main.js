@@ -1,0 +1,136 @@
+// ===== Tutorial mit Rosa =====
+const Tutorial = (() => {
+  const $ = id => document.getElementById(id);
+  let step = -1, waitFor = null;
+  const reveal = () => { MapView.setShowAll(1); let v = 1; setTimeout(() => { const iv = setInterval(() => { v -= 0.05; MapView.setShowAll(Math.max(0, v)); if (v <= 0) clearInterval(iv); }, 50); }, 2400); };
+  const STEPS = [
+    { t: 'Hey, ich bin <b>Rosa</b>. Moringen ist verlassen, und die Natur holt sich alles zurück. Hilfst du mir beim Wiederaufbau?', a: [['Klar, los geht’s', 1]], enter: () => { City.home(); City.spin(true); } },
+    { t: 'Der Haken: Hier zählt nur, was du <b>im echten Leben</b> machst. Lernen bringt Holz, Sport bringt Stein, Handy weglegen stärkt die Mauer.', a: [['Verstanden', 2]], enter: () => { City.spin(false); City.home(); } },
+    { t: 'Zusammen hält man länger durch. Willst du gleich Freunde koppeln?', a: [['Freunde koppeln', 'link'], ['Später', 3, 'ghost']] },
+    { t: '„Ich hab jetzt Zeit“? Dann probier es aus: Tipp auf die <b>Bibliothek</b> und mach eine Aufgabe. Zum Üben wird sie hier nur simuliert.', a: [], wait: 'task', enter: () => { UI.setView('city'); City.focus('bibliothek'); City.ctl.tox = City.ctl.toy = 0; } },
+    { t: 'Stark! Das ist dein <b>Tagesziel</b>: Aufgaben aus 3 verschiedenen Bereichen. Schaffst du es jeden Tag, wächst deine Serie und die Belohnung.', a: [['Weiter', 5]], hl: '#goal', enter: () => { UI.setView('city'); City.home(); } },
+    { t: 'So wird geprüft:<br><span class="badge auto">AUTO</span> misst dein Handy.<br><span class="badge foto">FOTO</span> prüft eine KI auf deinem Handy.<br><span class="badge ehrlich">EHRLICH</span> hakst du selbst ab. Davon zählt nur <b>eine</b> fürs Tagesziel.', a: [['Alles klar', 6]] },
+    { t: 'Pst, ein Funkspruch! Das ist <b>Doc Helga</b>, sie sitzt an der Liebfrauenkirche fest. Tipp oben auf ihr Bild und lauf hin.', a: [], wait: 'walk', low: 1, enter: () => { UI.setView('map'); reveal(); } },
+    { t: () => (G.surv.helga.rescued ? '<b>Doc Helga</b> ist gerettet! Jetzt kannst du das <b>Lazarett</b> wieder aufbauen. ' : 'Gut gelaufen! Helga wartet noch, hol sie später. ') + 'Ein letzter Rat: Machst du irgendwo mehrere Tage nichts, <b>verwildert</b> das Gebäude. Erst kommt eine Warnung, dann verliert es eine Stufe.', a: [['Ich pass auf', 'end']], enter: () => { UI.setView('city'); City.home(); } },
+  ];
+  function start() { step = -1; G.tutorial.done = false; UI.closeModal(); UI.setView('city'); go(0); }
+  function go(i) {
+    step = i; const s = STEPS[i]; waitFor = s.wait || null;
+    if (s.enter) s.enter();
+    const el = $('tut'); el.classList.add('on');
+    el.innerHTML = (s.wait || s.hl ? '' : '<div class="dim"></div>') + '<div class="bub"><div class="ava">' + portrait('rosa') + '</div><div class="who">Rosa</div><div class="txt">' + (typeof s.t === 'function' ? s.t() : s.t) + '</div>' + (s.a.length ? '<div class="acts">' + s.a.map((a, k) => '<button data-k="' + k + '" class="' + (a[2] || '') + '">' + a[0] + '</button>').join('') + '</div>' : '') + '<div class="foot"><span class="dots">' + STEPS.map((_, k) => '<i class="' + (k <= i ? 'on' : '') + '"></i>').join('') + '</span><button id="tskip">Überspringen</button></div></div>';
+    el.querySelectorAll('[data-k]').forEach(b => b.onclick = () => {
+      const a = s.a[+b.dataset.k][1];
+      if (a === 'link') { Api.freunde.koppeln(); UI.toast('5 Freunde gekoppelt (simuliert)'); go(3); }
+      else if (a === 'end') finish();
+      else go(a);
+    });
+    $('tskip').onclick = finish;
+    if (s.wait) el.querySelector('.bub').classList.add('waiting'); if (s.low) el.querySelector('.bub').classList.add('low');
+    if (s.hl) { const ts = [...document.querySelectorAll(s.hl)]; if (ts.length) { const rs = ts.map(e => e.getBoundingClientRect()), r = { left: Math.min(...rs.map(x => x.left)), top: Math.min(...rs.map(x => x.top)), width: Math.max(...rs.map(x => x.right)) - Math.min(...rs.map(x => x.left)), height: Math.max(...rs.map(x => x.bottom)) - Math.min(...rs.map(x => x.top)) }, h = document.createElement('div'); h.className = 'hl'; Object.assign(h.style, { left: (r.left - 6) + 'px', top: (r.top - 6) + 'px', width: (r.width + 12) + 'px', height: (r.height + 12) + 'px' }); el.appendChild(h); } }
+  }
+  function finish() {
+    City.spin(false);
+    $('tut').classList.remove('on'); $('tut').innerHTML = ''; step = -1; waitFor = null;
+    G.tutorial.done = true; G.surv.rosa.rescued = true; G.surv.rosa.house = true; MapView.setShowAll(0);
+    save(); UI.refreshAll(); if (UI.view !== 'city') UI.setView('city');
+    if (!G.echt.an && !G.echt.gefragt) Alltag.starten(true);
+  }
+  function weg() { if (step < 0) return; City.spin(false); $('tut').classList.remove('on'); $('tut').innerHTML = ''; step = -1; waitFor = null; MapView.setShowAll(0); }
+  function notify(kind) {
+    if (step >= 0 && waitFor === kind) {
+      waitFor = null; const next = step + 1;
+      const iv = setInterval(() => { if (!document.getElementById('modal').classList.contains('open')) { clearInterval(iv); UI.closeSheet(); go(next); } }, 300);
+    }
+  }
+  return { start, notify, weg, get active() { return step >= 0; } };
+})();
+
+// ===== Start, Render-Schleife, Eingabe =====
+const Main = (() => {
+  let renderer, sceneName = 'city', W = 1, H = 1;
+  function setScene(n) { sceneName = n; }
+  function resize(keep) {
+    W = window.innerWidth; H = window.innerHeight; renderer.setSize(W, H, false); if (keep === true) return; City.resize(W, H); MapView.resize(W, H);
+  }
+  // ----- Bildqualität: passt sich an, damit es auch auf schwachen Geräten flüssig läuft -----
+  // Erst wird die Schärfe gesenkt, danach Kleinkram und Schatten. Der gefundene Wert wird gemerkt.
+  let pr = 1, slow = 0, fast = 0, avg = 16, warm = 0, det = 2, cap = 9, lastIn = 0, skip = false; const ZIEL = 22.5, TOUCH = matchMedia('(pointer:coarse)').matches;
+  function setPR(v) { pr = v; renderer.setPixelRatio(v); resize(true); }
+  function setDet(v) { det = v; City.setQuality(v); }
+  const maxPR = () => { const q = G.settings.grafik, d = window.devicePixelRatio || 1; return q === 'hoch' ? Math.min(2, d) : q === 'niedrig' ? Math.min(1, d) * 0.75 : Math.min(1.75, d); };
+  function quality(neu) {
+    const q = G.settings.grafik; let m = null; if (q === 'auto' && neu !== true) try { m = JSON.parse(localStorage.getItem('apo-grafik')); } catch (e) { }
+    setDet(q === 'hoch' ? 2 : q === 'niedrig' ? 0 : m && m.d >= 0 ? m.d : 2); setPR(m && m.p > 0.4 ? Math.min(maxPR(), m.p) : maxPR()); cap = 9; warm = slow = fast = 0; avg = 16;
+  }
+  function adapt(ms) {
+    if (document.hidden || skip || ms > 400) { warm = Math.min(warm, 30); return; } if (++warm < 50) return; avg += (Math.min(ms, 120) - avg) * 0.06; if (G.settings.grafik !== 'auto') return;
+    const merk = () => { try { localStorage.setItem('apo-grafik', JSON.stringify({ p: pr, d: det })); } catch (e) { } slow = fast = 0; warm = 15; avg = ZIEL - 3; };
+    if (avg > ZIEL + 1.5) { fast = 0; if (++slow > 35) { cap = pr; if (pr > 0.8 || (pr > 0.62 && det === 0)) setPR(Math.max(0.6, pr * Math.max(0.72, Math.sqrt(ZIEL / avg)))); else if (det > 0) setDet(det - 1); merk(); } }
+    else { slow = Math.max(0, slow - 1); if (avg < 18.2 && pr < maxPR() - 0.01 && pr * 1.12 < cap) { if (++fast > 400) { setPR(Math.min(maxPR(), pr * 1.12)); merk(); } } else fast = 0; }
+  }
+  function start() {
+    const canvas = document.getElementById('c');
+    try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); }
+    catch (e) { document.getElementById('loading').innerHTML = '<b>Ups</b><span>Dein Browser kann kein WebGL (3D). Bitte die Datei mit Chrome oder Edge öffnen.</span>'; return; }
+    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false; renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12;
+    G = load();
+    const fresh = !G;
+    if (fresh) { G = newState(); initMapState(); save(); }
+    if (!G.today.wish && !('wish' in G.today)) rollWish(); City.init(renderer); World.init(); MapView.init(); UI.init();
+    City.refresh(); MapView.refresh();
+    resize(); window.addEventListener('resize', resize);
+    UI.setView('city');
+    bindInput(canvas);
+    document.getElementById('loading').classList.add('bye'); setTimeout(() => document.getElementById('loading').remove(), 700); quality();
+    if (!G.tutorial.done) Tutorial.start(); if (location.hash === '#fps') fps(true); /* Messanzeige direkt beim Start */ Focus.neuGeladen(); Alltag.init(); Cloud.init();
+    canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = setTimeout(() => location.reload(), 2500); }); // iPhone wirft die Grafik im Hintergrund manchmal weg
+    canvas.addEventListener('webglcontextrestored', () => { clearTimeout(lost); City.touchShadow(); });
+    ['pointerdown', 'pointermove', 'touchstart', 'keydown'].forEach(k => window.addEventListener(k, () => { lastIn = performance.now(); }, { passive: true }));
+    const page = document.getElementById('view'); let last = performance.now(), n = 0, lost = 0;
+    function loop(now) {
+      requestAnimationFrame(loop); n++;
+      // Akku sparen: hinter einer offenen Seite gar nicht zeichnen, am Handy nach 8 Sekunden Ruhe nur jedes zweite Bild
+      if (page.classList.contains('open')) { skip = true; last = now; return; } const ruhe = TOUCH && now - lastIn > 8000 && !MapView.walking && !City.busy; if (ruhe && n % 2) { skip = true; return; } if (ruhe) skip = true; else if (skip) { skip = false; last = now - 16; warm = 0; }
+      adapt(now - last); const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now; const t = now / 1000;
+      if (sceneName === 'city') { City.frame(t, dt, W, H, renderer); renderer.render(City.scene, City.cam); }
+      else if (MapView.frame(t, dt, W, H)) renderer.render(MapView.scene, MapView.cam);
+      if (fpsEl) { fpsN++; if (now - fpsT > 1000) { fpsEl.textContent = Math.round(fpsN * 1000 / (now - fpsT)) + ' Bilder/s, Schärfe ' + pr.toFixed(2) + ', Details ' + det; fpsN = 0; fpsT = now; } }
+    }
+    requestAnimationFrame(loop);
+  }
+  let fpsEl = null, fpsN = 0, fpsT = 0; function fps(on) { if (on && !fpsEl) { fpsEl = document.createElement('div'); fpsEl.id = 'fps'; document.getElementById('app').appendChild(fpsEl); } else if (!on && fpsEl) { fpsEl.remove(); fpsEl = null; } }
+  function bindInput(cv) {
+    const ptrs = new Map(); let moved = 0, pinch = 0, btn = 0;
+    cv.addEventListener('contextmenu', e => e.preventDefault());
+    cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved = 0; btn = e.button; if (ptrs.size === 2) pinch = dist(); });
+    cv.addEventListener('pointermove', e => {
+      const p = ptrs.get(e.pointerId); if (!p) return;
+      const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
+      moved += Math.abs(dx) + Math.abs(dy);
+      if (ptrs.size === 2) { const d = dist(); if (pinch) { const f = pinch / d; sceneName === 'city' ? City.zoom(f) : MapView.zoom(f); } pinch = d; return; }
+      if (sceneName === 'city') City.rotate(dx, dy);
+      else if (btn === 2 || e.shiftKey) MapView.rotate(dx); else MapView.pan(dx, dy);
+    });
+    const up = e => {
+      if (!ptrs.has(e.pointerId)) return;
+      ptrs.delete(e.pointerId);
+      if (ptrs.size === 0 && moved < 7 && btn === 0) {
+        const nx = e.clientX / W * 2 - 1, ny = -(e.clientY / H) * 2 + 1;
+        if (sceneName === 'city') { const u = City.pick(nx, ny); if (u && u.bid) UI.openBuilding(u.bid); else if (u && u.sid) UI.openSurvivor(u.sid); else if (u && u.deko) UI.openDeko(); else if (sceneName === 'city') UI.closeSheet(); }
+        else MapView.click(nx, ny);
+      }
+      if (ptrs.size < 2) pinch = 0;
+    };
+    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+    cv.addEventListener('wheel', e => { e.preventDefault(); const f = Math.exp(e.deltaY * 0.0012); sceneName === 'city' ? City.zoom(f) : MapView.zoom(f, e.clientX, e.clientY); }, { passive: false });
+    function dist() { const a = [...ptrs.values()]; return Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y); }
+  }
+  return { start, setScene, quality, fps, get fpsOn() { return !!fpsEl; }, get info() { return { pr, avg, det, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; }, get renderer() { return renderer; } };
+})();
+window.addEventListener('load', () => { const go = () => setTimeout(() => Main.start(), 30); document.fonts && document.fonts.load ? Promise.race([Promise.all([document.fonts.load('700 20px BC'), document.fonts.load('600 20px BC')]), new Promise(r => setTimeout(r, 1500))]).then(go, go) : go(); });
+
+// App-Installation und Offline-Betrieb (nur in der PWA-Fassung über https oder localhost)
+const Pwa = (() => { let ask = null; const on = !!document.querySelector('link[rel=manifest]'); if (on) { window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); ask = e; if (UI.view === 'mehr') UI.renderView(); }); if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => { }); }
+  const ios = /iPhone|iPad/.test(navigator.userAgent), installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  return { get show() { return on && !installed; }, get can() { return !!ask; }, ios, install() { if (ask) { ask.prompt(); ask = null; } } }; })();

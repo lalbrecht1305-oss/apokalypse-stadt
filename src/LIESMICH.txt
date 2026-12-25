@@ -1,0 +1,35 @@
+Apokalypse-Stadt – Quellcode der Testversion (Stand 24.12.2026, Version 3)
+
+So baut man das Spiel neu (für Claude):
+1. Projektordner anlegen, diesen Ordner als src/ hineinlegen.
+2. npm i three@0.149.0 @fontsource/barlow @fontsource/barlow-condensed
+3. python3 src/bauen.py  ->  dist/Apokalypse-Stadt Testversion.html (offline, alles drin),
+   dist/online.html (für das Artifact, three.js vom CDN), dist/PWA/ (installierbare Web-App).
+Reihenfolge der Skripte: reihenfolge.txt. Es gibt keine Module, alles liegt in einem gemeinsamen Skript.
+
+Dateien
+- defs.js        Gebäude, 80 Aufgaben, Überlebende, Gäste, Deko, Kosten, Schonfristen, Saison
+- state.js       Spiellogik: Belohnung, Tagesziel, Verfall, Wünsche, Expeditionen, Fernreise, Tausch, Spielstand
+- api.js         Schnittstellen (Messung, Foto, Freunde, Server), simuliert. Siehe Schnittstellen.md
+- icons.js       eigene SVG-Symbole und Porträts
+- gfx.js         Texturen, Schnee-/Moos-/Licht-Shader, Builder (backt Teile zu wenigen Netzen)
+- models.js      alle 3D-Modelle: Gebäude Stufe 1-5, Ruinen, Mauer, Häuser, Deko
+- city.js        Stadt-Szene: Gelände, Tageszeit, Wetter, Figuren, Partikel, Effekte, Kamera
+- map.js         Karte von Moringen in 3D, Nebel, Wegsuche, Ziel-Karte, Basis
+- world.js       Weltkarte in 2D (Canvas), Fernreise
+- ui.js          Oberfläche; extras.js Töne, echter Fokus-Timer, Zeitraffer, Saison-Pass, Besuche
+- alltag.js      Alltag-Modus (echte Tage, Vorschläge, Kalender, Fotos, echte Wege, Notizen) und Cloud (Abgleich online)
+- main.js        Tutorial, Start, Bildqualität, Eingabe, PWA
+- style.css, body.html, pwa/ (Manifest, Service Worker, Symbole)
+- moringen.json  Kartendaten, neu holen mit kartendaten_holen.py (OpenStreetMap, ODbL)
+- welt.json      Weltdaten, neu bauen mit weltdaten_bauen.js (Natural Earth gemeinfrei, GeoNames CC BY 4.0)
+- sim.js         spielt 4 Spielertypen über 42 Tage durch, zum Prüfen der Balance: node src/sim.js
+- test_funktionen.js, test_dauer.js   Playwright-Tests (Funktionen + PWA offline, Zufallsklicks auf 4 Größen)
+- test_alltag.js  Alltag-Modus im iPhone-Format mit vorgespulter Uhr und nachgebauter Datenbank (NODE_PATH auf playwright setzen, im Projektordner starten)
+
+Wichtig
+- Zwei Modi: G.echt.an = true (Alltag) oder false (Probieren, alles nachgestellt, Tage per Knopf). Abfragen immer über Alltag.an().
+- Bildrate anzeigen: Mehr > Bildrate anzeigen, oder Adresse mit #fps am Ende öffnen.
+- Online-Fassung: Artifact braucht die Fähigkeiten db, user und ui. Spielstand liegt unter data/users/<id>/stand, Notizen unter notizen/<id>.
+- Spielstand-Schlüssel nie ändern (apokalypse-stadt-test-v1), neue Felder in load() mit Standardwert ergänzen.
+- Nach Änderungen an der Balance immer sim.js laufen lassen.
