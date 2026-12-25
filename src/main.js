@@ -90,7 +90,7 @@ const Main = (() => {
     function loop(now) {
       requestAnimationFrame(loop); n++;
       // Akku sparen: hinter einer offenen Seite gar nicht zeichnen, am Handy nach 8 Sekunden Ruhe nur jedes zweite Bild
-      if (page.classList.contains('open') || (Ort.offen && n % 6)) { skip = true; last = now; return; } const ruhe = TOUCH && now - lastIn > 8000 && !MapView.walking && !City.busy && !(sceneName === 'map' && MapView.map && MapView.map.isMoving()); if (ruhe && n % 2) { skip = true; return; } if (ruhe) skip = true; else if (skip) { skip = false; last = now - 16; warm = 0; }
+      if (page.classList.contains('open') || (Ort.offen && n % 40)) { skip = true; last = now; return; } const ruhe = TOUCH && now - lastIn > 8000 && !MapView.walking && !City.busy && !(sceneName === 'map' && MapView.map && MapView.map.isMoving()); if (ruhe && n % 2) { skip = true; return; } if (ruhe) skip = true; else if (skip) { skip = false; last = now - 16; warm = 0; }
       adapt(now - last); const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now; const t = now / 1000;
       if (sceneName === 'city') { City.frame(t, dt, W, H, renderer); renderer.render(City.scene, City.cam); }
       else MapView.frame(t, dt, W, H);
