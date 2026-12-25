@@ -6,8 +6,9 @@ if 'xmlns:tools' not in m: m = m.replace('<manifest ', '<manifest xmlns:tools="h
 nur = {'READ_STEPS', 'READ_DISTANCE', 'READ_SLEEP', 'READ_FLOORS_CLIMBED', 'READ_EXERCISE'}
 h = open('node_modules/@capgo/capacitor-health/android/src/main/AndroidManifest.xml', encoding='utf-8').read()
 weg = [p for p in re.findall(r'uses-permission android:name="(android\.permission\.health\.[A-Z0-9_]+)"', h) if p.split('.')[-1] not in nur]  # nur fragen, was wir wirklich brauchen
-extra = ['ACCESS_COARSE_LOCATION', 'ACCESS_FINE_LOCATION', 'ACTIVITY_RECOGNITION', 'POST_NOTIFICATIONS', 'SCHEDULE_EXACT_ALARM', 'SYSTEM_ALERT_WINDOW', 'FOREGROUND_SERVICE', 'FOREGROUND_SERVICE_SPECIAL_USE']
+extra = ['ACCESS_COARSE_LOCATION', 'ACCESS_FINE_LOCATION', 'ACTIVITY_RECOGNITION', 'POST_NOTIFICATIONS', 'USE_EXACT_ALARM', 'SYSTEM_ALERT_WINDOW', 'FOREGROUND_SERVICE', 'FOREGROUND_SERVICE_SPECIAL_USE']
 z = ''.join('    <uses-permission android:name="android.permission.%s" />\n' % p for p in extra if 'permission.' + p not in m)
+z += '    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" tools:node="replace" />\n'  # ab Android 13 reicht USE_EXACT_ALARM, sonst springt die App beim Timer in die Einstellungen
 z += '    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />\n'
 z += ''.join('    <uses-permission android:name="%s" tools:node="remove" />\n' % p for p in weg)
 z += '    <uses-feature android:name="android.hardware.location.gps" android:required="false" />\n    <queries><intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.HOME" /></intent><intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent></queries>\n'
@@ -36,6 +37,13 @@ public class MainActivity extends BridgeActivity {
         androidx.core.view.WindowInsetsControllerCompat w = androidx.core.view.WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
         w.setAppearanceLightStatusBars(false);
         w.setAppearanceLightNavigationBars(false);
+        // Zurueck-Taste: erst Fenster und Seiten schliessen, dann in den Hintergrund. Nie die laufende Stadt beenden.
+        getOnBackPressedDispatcher().addCallback(this, new androidx.activity.OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                getBridge().getWebView().evaluateJavascript("!!(window.zurueck&&window.zurueck())", r -> { if (!"true".equals(r)) moveTaskToBack(true); });
+            }
+        });
     }
 }
 ''')

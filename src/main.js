@@ -129,6 +129,13 @@ const Main = (() => {
   function neu() { MapView.neuerOrt(); UI.refreshAll(); UI.setView('city'); if (!G.heim) Ort.waehlen(() => Tutorial.start()); else Tutorial.start(); }
   return { neu, start, setScene, quality, fps, get fpsOn() { return !!fpsEl; }, get info() { return { pr, avg, det, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; }, get renderer() { return renderer; } };
 })();
+// Zurück-Taste (Android): schließt erst Fenster, dann Seiten. false = nichts mehr offen, App geht in den Hintergrund
+window.zurueck = () => {
+  const d = id => document.getElementById(id); if (!G || d('loading') || Tutorial.active) return false;
+  if (Ort.offen) { const o = d('oback') || d('onur') || d('ozu'); if (o) { o.click(); return true; } return false; }
+  if (d('modal').classList.contains('open')) { const c = d('cancel') || d('mclose'); if (c) c.click(); return true; }
+  if (UI.sheetOpen) { UI.closeSheet(); return true; } if (UI.view !== 'city') { UI.setView('city'); return true; } return false;
+};
 // Klemmt der Start, einmal von selbst neu laden, danach zeigen, was los ist, statt ewig zu laden
 function starten() {
   try { Main.start(); try { sessionStorage.removeItem('apo-start'); } catch (e) { } }
