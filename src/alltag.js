@@ -17,11 +17,7 @@ const Alltag = (() => {
     G.echt = { an: true, datum: heute(), seit: heute() }; G.gang = null; G.timer = null;
     if (neu) { G.today = freshToday(); rollWish(); }
     save(); UI.refreshAll();
-    UI.modal(UI.hero(icon('sonne'), 'gold') + '<h2>Ab jetzt zählt es in echt</h2><p class="sub" style="margin-bottom:12px">Alltag-Modus, Tag ' + G.day + '</p>' +
-      UI.ev('info', 'Ein neuer Tag beginnt von selbst um Mitternacht. Machst du nichts, wächst die Natur weiter.', 'uhr') +
-      UI.ev('info', 'Der Timer läuft wirklich, und bei FOTO-Aufgaben geht die Kamera auf. Fotos bleiben auf deinem Gerät.', 'kamera') +
-      UI.ev('info', 'Schritte und Bildschirmzeit kann eine Web-App nicht auslesen. Die Zahlen trägst du selbst ein, also sei ehrlich.', 'schritte') +
-      '<button class="btn" id="mclose">Los geht’s</button>');
+    UI.modal(UI.hero(icon('sonne'), 'gold') + '<h2>Ab jetzt zählt es in echt</h2><p class="t">Ein neuer Tag beginnt von selbst um Mitternacht. Fang klein an, eine leichte Aufgabe reicht für den Start.</p><button class="btn" id="mclose">Zeig mir, was heute ansteht</button>');
     $('mclose').onclick = () => { UI.closeModal(); if (UI.view !== 'heute') UI.setView('heute'); setTimeout(pruefen, 500); };
   }
   // Alter Spielstand aus dem Probier-Modus: einmal fragen
@@ -29,12 +25,12 @@ const Alltag = (() => {
     UI.modal(UI.hero(icon('sonne'), 'gold') + '<h2>Neu: der Alltag-Modus</h2><p class="t">Echte Tage, echter Timer, echte Kamera. Womit willst du starten?</p>' +
       '<button class="btn" id="am1">' + icon('stadt') + 'Mit meiner Stadt weiter (Tag ' + G.day + ')</button><button class="btn sec2" id="am2">Frisch bei Tag 1 anfangen</button><button class="btn sec2" id="mclose">Erstmal weiter ausprobieren</button><p class="sub" style="margin-top:10px">Umschalten geht auch später unter „Mehr“.</p>');
     $('am1').onclick = () => { UI.closeModal(); starten(false); };
-    $('am2').onclick = () => { const b = $('am2'); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Alte Stadt wird gelöscht. Nochmal tippen'; return; } resetGame(); MapView.loadFog(); UI.closeModal(); UI.refreshAll(); Tutorial.start(); };
+    $('am2').onclick = () => { const b = $('am2'); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Alte Stadt wird gelöscht. Nochmal tippen'; return; } resetGame(); UI.closeModal(); Main.neu(); };
     $('mclose').onclick = () => { G.echt.gefragt = true; save(); UI.closeModal(); };
   }
 
   // Läuft jede Minute und immer, wenn die App wieder nach vorne kommt
-  const frei = () => !$('modal').classList.contains('open') && !$('tl') && !$('visit') && !MapView.walking && !Tutorial.active;
+  const frei = () => !$('modal').classList.contains('open') && !$('tl') && !$('visit') && !MapView.walking && !Tutorial.active && !Ort.offen;
   function pruefen() {
     if (!an() || document.hidden || !frei()) return;
     if (Focus.faellig()) return; // erst den alten Timer klären, der zählt noch für den alten Tag
@@ -99,32 +95,33 @@ const Alltag = (() => {
     } };
   }
 
-  // ----- Echte Wege: losgehen, ankommen, bestätigen -----
-  const ORIGIN = { lat: 51.69769, lon: 9.86963 }; // gleicher Nullpunkt wie in kartendaten_holen.py
-  const aufKarte = c => ({ x: (c.longitude - ORIGIN.lon) * Math.cos(ORIGIN.lat * Math.PI / 180) * 111320, z: -(c.latitude - ORIGIN.lat) * 110540 });
-  const TEMPO = 3.4; // Meter pro Sekunde, schneller geht niemand spazieren
+  // ----- Echte Wege: losgehen, die Figur läuft mit, am Ziel zählt es von selbst -----
   const Weg = {
-    los(t) { G.gang = { kind: t.kind, name: t.name, x: t.x, z: t.z, m: t.m, start: Date.now() }; save(); UI.closeSheet(); MapView.deselect(); chips(); Sound.play('up'); UI.toast('Los geht’s! Tipp auf „Bin da“, wenn du angekommen bist.'); },
+    los(t) {
+      G.gang = { kind: t.kind, id: t.id, name: t.name, x: t.x, z: t.z, m: t.m, start: Date.now(), fuss: 0, roh: 0 }; save(); Lauf.erlauben(); UI.closeSheet(); MapView.deselect(); MapView.center(); chips(); MapView.laufleiste(); Sound.play('up'); UI.toast('Los geht’s! Deine Figur läuft mit.');
+      if (!G.echt.wegtipp) { G.echt.wegtipp = true; save(); UI.modal(UI.hero(icon('schritte'), 'blue') + '<h2>So zählt dein Weg</h2>' + UI.ev('info', 'Am besten bleibt das Spiel offen. Ist das Handy gesperrt, zählt nur die Luftlinie, und das erst, wenn du wieder reinschaust.', 'uhr') + UI.ev('info', 'Zu Fuß zählt. Bei Auto, Bus oder Rad stoppt die Zählung von selbst.', 'schritte') + UI.ev('warn', 'Schau auf die Straße, nicht aufs Handy. Betritt keine Privatgrundstücke, das Ziel zählt auch von der Straße aus.', 'info') + '<button class="btn" id="mclose">Alles klar</button>'); $('mclose').onclick = UI.closeModal; }
+    },
+    rest() { const g = G.gang; return Math.round(Math.hypot(g.x - G.map.px, g.z - G.map.pz) / 10) * 10; },
+    karte() { const p = Geo.zuLL(G.gang.x, G.gang.z), q = p.lat.toFixed(5) + ',' + p.lon.toFixed(5); return /iPhone|iPad|Mac/.test(navigator.userAgent) ? 'https://maps.apple.com/?daddr=' + q + '&dirflg=w' : 'https://www.google.com/maps/dir/?api=1&travelmode=walking&destination=' + q; },
     zeigen() {
       const g = G.gang; if (!g) return; const min = Math.floor((Date.now() - g.start) / 6e4);
-      UI.modal(UI.hero(icon('schritte'), 'blue') + '<h2>' + esc(g.name) + '</h2><p class="sub">' + UI.fmt(g.m) + ' m Weg, unterwegs seit ' + UI.plural(min, 'Minute', 'Minuten') + '</p><p class="t" id="wegt" style="margin-top:10px">Handy einstecken und los. Der Weg läuft weiter, auch wenn das Handy gesperrt ist.</p><button class="btn" id="wda">' + icon('ziel') + 'Bin da</button><button class="btn sec2" id="mclose">Bin noch unterwegs</button><button class="btn red" id="wab">Abbrechen</button>');
-      $('mclose').onclick = UI.closeModal; $('wab').onclick = () => { G.gang = null; save(); UI.closeModal(); chips(); }; $('wda').onclick = () => Weg.da();
+      UI.modal(UI.hero(icon('schritte'), 'blue') + '<h2>' + esc(g.name) + '</h2><div class="cmp" style="grid-template-columns:1fr 1fr;margin:12px 0"><span><b>' + (Lauf.pos ? UI.fmt(Weg.rest()) + ' m' : '–') + '</b>noch Luftlinie</span><span><b>' + UI.fmt(g.fuss || 0) + ' m</b>zu Fuß gezählt</span></div><p class="sub">Unterwegs seit ' + UI.plural(min, 'Minute', 'Minuten') + '</p><p class="t" id="wegt" style="margin-top:10px">' + Lauf.text + '</p><button class="btn" id="wda">' + icon('ziel') + 'Bin da, prüfen</button><a class="btn sec2" href="' + Weg.karte() + '" target="_blank" rel="noopener">Weg in der Karten-App zeigen</a><button class="btn sec2" id="mclose">Weiterlaufen</button><button class="btn red" id="wab">Abbrechen</button>');
+      $('mclose').onclick = UI.closeModal; $('wab').onclick = () => { G.gang = null; Lauf.schlafen(); save(); UI.closeModal(); chips(); MapView.deselect(); Lauf.passe(); MapView.laufleiste(); }; $('wda').onclick = () => Weg.da();
     },
     async da() {
-      const g = G.gang, knopf = $('wda'); if (!g || !knopf) return; knopf.disabled = true; $('wegt').textContent = 'Ich schau kurz, ob das passt …';
-      const pos = await new Promise(r => { if (!navigator.geolocation) return r(null); const to = setTimeout(() => r(null), 9000); try { navigator.geolocation.getCurrentPosition(p => { clearTimeout(to); r(p); }, () => { clearTimeout(to); r(null); }, { enableHighAccuracy: true, timeout: 8000, maximumAge: 15000 }); } catch (e) { clearTimeout(to); r(null); } });
+      const g = G.gang, knopf = $('wda'); if (!g || !knopf) return; knopf.disabled = true; $('wegt').textContent = 'Ich schau kurz, ob das passt …'; const bis = Date.now() + 9000; Lauf.erlauben(); while (Date.now() < bis && !(Lauf.frisch && Lauf.pos.acc < 66 && Date.now() - Lauf.pos.t < 12000)) await new Promise(r => setTimeout(r, 400));
       if (!$('wegt') || G.gang !== g) return; const sagen = s => { $('wegt').textContent = s; knopf.disabled = false; };
-      if (pos && pos.coords.accuracy < 150) { const p = aufKarte(pos.coords), d = Math.hypot(p.x - g.x, p.z - g.z); if (d > 90 + pos.coords.accuracy) return sagen('Noch nicht ganz: Laut GPS sind es noch etwa ' + UI.fmt(Math.round(d / 10) * 10) + ' m Luftlinie.'); }
-      else { const rest = Math.ceil(g.m / TEMPO - (Date.now() - g.start) / 1000); if (rest > 0) return sagen('So schnell ist niemand: ' + UI.fmt(g.m) + ' m brauchen länger. Frühestens in ' + (rest > 60 ? Math.ceil(rest / 60) + ' Min.' : rest + ' Sek.') + ' zählt es.'); }
-      G.gang = null; save(); UI.closeModal(); chips(); UI.setView('map'); MapView.ankommen(g);
+      if (Lauf.zustand === 'gesperrt') return sagen('Dein Standort ist gesperrt. Gib ihn in den Einstellungen frei.'); if (!Lauf.frisch) return sagen('Ich finde dich gerade nicht. Geh kurz ins Freie und versuch es nochmal.');
+      const r = Weg.rest(); if (r > 35 + Math.min(35, Lauf.pos.acc)) return sagen('Noch nicht ganz: Es sind noch etwa ' + UI.fmt(r) + ' m Luftlinie.'); const f = MapView.noetig(g) - MapView.zuFuss(); if (f > 0) return sagen('Du bist da, aber davon waren zu wenig Meter zu Fuß. Lauf noch ' + UI.fmt(f) + ' m, dann zählt es.');
+      UI.closeModal(); UI.setView('map'); MapView.einsammeln();
     },
   };
-  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const esc = s => UI.esc(s);
 
   // ----- Kleine Anzeigen über der Leiste: laufender Timer, laufender Weg -----
   function chips() {
     const el = $('chips'); if (!el) return; let h = ''; const zeit = Focus.rest();
-    if (zeit) h += '<button id="ch1">' + icon('uhr') + '<b>' + zeit + '</b>' + (T[G.timer.t] || {}).name + '</button>'; if (G.gang && !Tutorial.active) h += '<button id="ch2">' + icon('schritte') + '<b>Unterwegs</b>' + esc(G.gang.name) + '</button>';
+    if (zeit) h += '<button id="ch1">' + icon('uhr') + '<b>' + zeit + '</b>' + (T[G.timer.t] || {}).name + '</button>'; if (G.gang && !Tutorial.active) h += '<button id="ch2">' + icon('schritte') + '<b>' + (Lauf.frisch ? UI.fmt(Weg.rest()) + ' m' : 'Unterwegs') + '</b>' + esc(G.gang.name) + '</button>';
     if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; if ($('ch1')) $('ch1').onclick = () => Focus.zeigen(); if ($('ch2')) $('ch2').onclick = () => Weg.zeigen(); }
   }
 
@@ -138,11 +135,11 @@ const Alltag = (() => {
   }
 
   function init() {
-    setInterval(() => { Focus.tick(); chips(); }, 500); setInterval(pruefen, 5000);
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(pruefen, 400); }); window.addEventListener('pageshow', () => setTimeout(pruefen, 400));
+    setInterval(() => { Focus.tick(); chips(); }, 500); setInterval(pruefen, 5000); setInterval(() => Lauf.passe(), 3000); Ort.nachladen();
+    document.addEventListener('visibilitychange', () => { Lauf.passe(); if (!document.hidden) setTimeout(pruefen, 400); }); window.addEventListener('pageshow', () => setTimeout(pruefen, 400));
     if (G.tutorial.done && !G.echt.an && !G.echt.gefragt && G.stats.tasks > 0) setTimeout(() => { if (frei()) angebot(); }, 1200); else setTimeout(pruefen, 1200);
   }
-  return { init, an, starten, angebot, aufgabe, zuFrueh, pruefen, bisMorgen, vorschlagHtml, kalenderHtml, albumHtml, notizHtml, bindNotiz, chips, Weg, heute, aufKarte };
+  return { init, an, starten, angebot, aufgabe, zuFrueh, pruefen, bisMorgen, vorschlagHtml, kalenderHtml, albumHtml, notizHtml, bindNotiz, chips, Weg, heute };
 })();
 
 // ===== Spielstand online sichern (nur in der Online-Fassung auf claude.ai) =====

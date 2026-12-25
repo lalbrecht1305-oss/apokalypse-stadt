@@ -2,27 +2,26 @@
 const Tutorial = (() => {
   const $ = id => document.getElementById(id);
   let step = -1, waitFor = null;
-  const reveal = () => { MapView.setShowAll(1); let v = 1; setTimeout(() => { const iv = setInterval(() => { v -= 0.05; MapView.setShowAll(Math.max(0, v)); if (v <= 0) clearInterval(iv); }, 50); }, 2400); };
+  // Kurz halten: eine Sache pro Schritt, und das Wichtigste macht man gleich selbst
+  const naechster = () => G.map.funk.slice().sort((a, b) => zumStadtplatz(a) - zumStadtplatz(b))[0];
   const STEPS = [
-    { t: 'Hey, ich bin <b>Rosa</b>. Moringen ist verlassen, und die Natur holt sich alles zurück. Hilfst du mir beim Wiederaufbau?', a: [['Klar, los geht’s', 1]], enter: () => { City.home(); City.spin(true); } },
-    { t: 'Der Haken: Hier zählt nur, was du <b>im echten Leben</b> machst. Lernen bringt Holz, Sport bringt Stein, Handy weglegen stärkt die Mauer.', a: [['Verstanden', 2]], enter: () => { City.spin(false); City.home(); } },
-    { t: 'Zusammen hält man länger durch. Willst du gleich Freunde koppeln?', a: [['Freunde koppeln', 'link'], ['Später', 3, 'ghost']] },
-    { t: '„Ich hab jetzt Zeit“? Dann probier es aus: Tipp auf die <b>Bibliothek</b> und mach eine Aufgabe. Zum Üben wird sie hier nur simuliert.', a: [], wait: 'task', enter: () => { UI.setView('city'); City.focus('bibliothek'); City.ctl.tox = City.ctl.toy = 0; } },
-    { t: 'Stark! Das ist dein <b>Tagesziel</b>: Aufgaben aus 3 verschiedenen Bereichen. Schaffst du es jeden Tag, wächst deine Serie und die Belohnung.', a: [['Weiter', 5]], hl: '#goal', enter: () => { UI.setView('city'); City.home(); } },
-    { t: 'So wird geprüft:<br><span class="badge auto">AUTO</span> misst dein Handy.<br><span class="badge foto">FOTO</span> prüft eine KI auf deinem Handy.<br><span class="badge ehrlich">EHRLICH</span> hakst du selbst ab. Davon zählt nur <b>eine</b> fürs Tagesziel.', a: [['Alles klar', 6]] },
-    { t: 'Pst, ein Funkspruch! Das ist <b>Doc Helga</b>, sie sitzt an der Liebfrauenkirche fest. Tipp oben auf ihr Bild und lauf hin.', a: [], wait: 'walk', low: 1, enter: () => { UI.setView('map'); reveal(); } },
-    { t: () => (G.surv.helga.rescued ? '<b>Doc Helga</b> ist gerettet! Jetzt kannst du das <b>Lazarett</b> wieder aufbauen. ' : 'Gut gelaufen! Helga wartet noch, hol sie später. ') + 'Ein letzter Rat: Machst du irgendwo mehrere Tage nichts, <b>verwildert</b> das Gebäude. Erst kommt eine Warnung, dann verliert es eine Stufe.', a: [['Ich pass auf', 'end']], enter: () => { UI.setView('city'); City.home(); } },
+    { t: () => 'Hey, ich bin <b>Rosa</b>. Das hier war mal ' + (G.heim ? UI.esc(G.heim.name) : 'eine Stadt') + ', jetzt holt sich die Natur alles zurück. Hilfst du mir beim Wiederaufbau?', a: [['Klar, los geht’s', 1]], enter: () => { City.home(); City.spin(true); } },
+    { t: 'Hier zählt nur, was du <b>im echten Leben</b> machst: Lernen bringt Holz, Sport bringt Stein, Handy weglegen stärkt die Mauer.', a: [['Probier ich aus', 2]], enter: () => { City.spin(false); City.home(); } },
+    { t: 'Tipp auf die <b>Bibliothek</b> und such dir eine Aufgabe aus. Nur zum Üben, du musst sie jetzt nicht wirklich machen.', a: [], wait: 'task', enter: () => { UI.setView('city'); City.focus('bibliothek'); City.ctl.tox = City.ctl.toy = 0; } },
+    { t: 'Stark! Hier oben steht dein <b>Tagesziel</b>: Aufgaben aus 3 verschiedenen Bereichen. Das reicht für einen guten Tag.', a: [['Weiter', 4]], hl: '#goal', enter: () => { UI.setView('city'); City.home(); } },
+    { t: 'Manches hakst du selbst ab, das heißt <span class="badge ehrlich">EHRLICH</span>. Sei fair zu dir: Davon zählt nur <b>eine</b> fürs Tagesziel. <span class="badge auto">AUTO</span> misst das Handy, bei <span class="badge foto">FOTO</span> machst du ein Bild.', a: [['Verstanden', 5]] },
+    { t: () => { const f = naechster(); return f ? 'Pst, ein Funkspruch! <b>' + S[f.surv].name + '</b> sitzt hier fest: ' + UI.esc(f.poi) + ', etwa ' + UI.fmt(Math.round(zumStadtplatz(f) * 1.3 / 50) * 50) + ' m von deiner Stadt. Geh in den nächsten Tagen wirklich hin, dann kommt ' + (['mats', 'ben', 'kurt'].includes(f.surv) ? 'er' : 'sie') + ' mit.' : 'Auf der <b>Karte</b> tauchen Funksprüche auf. Geh wirklich hin, dann kommen neue Leute in deine Stadt.'; }, a: [['Alles klar', 6]], low: 1, frei: 1, enter: () => { UI.setView('map'); const f = naechster(); if (f) MapView.zeig(f); } },
+    { t: 'Ein letzter Rat: Machst du irgendwo mehrere Tage nichts, <b>verwildert</b> das Gebäude. Ich warne dich vorher. Auf gute Nachbarschaft!', a: [['Ich pass auf', 'end']], enter: () => { UI.setView('city'); City.home(); } },
   ];
-  function start() { step = -1; G.tutorial.done = false; UI.closeModal(); UI.setView('city'); go(0); }
+  function start() { step = -1; G.tutorial.done = false; UI.closeModal(); UI.closeSheet(); UI.setView('city'); go(0); }
   function go(i) {
     step = i; const s = STEPS[i]; waitFor = s.wait || null;
     if (s.enter) s.enter();
     const el = $('tut'); el.classList.add('on');
-    el.innerHTML = (s.wait || s.hl ? '' : '<div class="dim"></div>') + '<div class="bub"><div class="ava">' + portrait('rosa') + '</div><div class="who">Rosa</div><div class="txt">' + (typeof s.t === 'function' ? s.t() : s.t) + '</div>' + (s.a.length ? '<div class="acts">' + s.a.map((a, k) => '<button data-k="' + k + '" class="' + (a[2] || '') + '">' + a[0] + '</button>').join('') + '</div>' : '') + '<div class="foot"><span class="dots">' + STEPS.map((_, k) => '<i class="' + (k <= i ? 'on' : '') + '"></i>').join('') + '</span><button id="tskip">Überspringen</button></div></div>';
+    el.innerHTML = (s.wait || s.hl || s.frei ? '' : '<div class="dim"></div>') + '<div class="bub"><div class="ava">' + portrait('rosa') + '</div><div class="who">Rosa</div><div class="txt">' + (typeof s.t === 'function' ? s.t() : s.t) + '</div>' + (s.a.length ? '<div class="acts">' + s.a.map((a, k) => '<button data-k="' + k + '" class="' + (a[2] || '') + '">' + a[0] + '</button>').join('') + '</div>' : '') + '<div class="foot"><span class="dots">' + STEPS.map((_, k) => '<i class="' + (k <= i ? 'on' : '') + '"></i>').join('') + '</span><button id="tskip">Überspringen</button></div></div>';
     el.querySelectorAll('[data-k]').forEach(b => b.onclick = () => {
       const a = s.a[+b.dataset.k][1];
-      if (a === 'link') { Api.freunde.koppeln(); UI.toast('5 Freunde gekoppelt (simuliert)'); go(3); }
-      else if (a === 'end') finish();
+      if (a === 'end') finish();
       else go(a);
     });
     $('tskip').onclick = finish;
@@ -43,7 +42,7 @@ const Tutorial = (() => {
       const iv = setInterval(() => { if (!document.getElementById('modal').classList.contains('open')) { clearInterval(iv); UI.closeSheet(); go(next); } }, 300);
     }
   }
-  return { start, notify, weg, get active() { return step >= 0; } };
+  return { start, notify, weg, get active() { return step >= 0; }, get sperrt() { return step >= 0; } };
 })();
 
 // ===== Start, Render-Schleife, Eingabe =====
@@ -56,7 +55,7 @@ const Main = (() => {
   // ----- Bildqualität: passt sich an, damit es auch auf schwachen Geräten flüssig läuft -----
   // Erst wird die Schärfe gesenkt, danach Kleinkram und Schatten. Der gefundene Wert wird gemerkt.
   let pr = 1, slow = 0, fast = 0, avg = 16, warm = 0, det = 2, cap = 9, lastIn = 0, skip = false; const ZIEL = 22.5, TOUCH = matchMedia('(pointer:coarse)').matches;
-  function setPR(v) { pr = v; renderer.setPixelRatio(v); resize(true); }
+  function setPR(v) { pr = v; renderer.setPixelRatio(v); resize(true); MapView.setPR(Math.max(0.75, v)); }
   function setDet(v) { det = v; City.setQuality(v); }
   const maxPR = () => { const q = G.settings.grafik, d = window.devicePixelRatio || 1; return q === 'hoch' ? Math.min(2, d) : q === 'niedrig' ? Math.min(1, d) * 0.75 : Math.min(1.75, d); };
   function quality(neu) {
@@ -81,9 +80,9 @@ const Main = (() => {
     City.refresh(); MapView.refresh();
     resize(); window.addEventListener('resize', resize);
     UI.setView('city');
-    bindInput(canvas);
+    bindInput(canvas); bindInput(document.getElementById('wc'));
     document.getElementById('loading').classList.add('bye'); setTimeout(() => document.getElementById('loading').remove(), 700); quality();
-    if (!G.tutorial.done) Tutorial.start(); if (location.hash === '#fps') fps(true); /* Messanzeige direkt beim Start */ Focus.neuGeladen(); Alltag.init(); Cloud.init();
+    if (!G.heim) Ort.waehlen(() => { if (!G.tutorial.done) Tutorial.start(); }); else if (!G.tutorial.done) Tutorial.start(); if (location.hash === '#fps') fps(true); /* Messanzeige direkt beim Start */ Focus.neuGeladen(); Alltag.init(); Cloud.init();
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = setTimeout(() => location.reload(), 2500); }); // iPhone wirft die Grafik im Hintergrund manchmal weg
     canvas.addEventListener('webglcontextrestored', () => { clearTimeout(lost); City.touchShadow(); });
     ['pointerdown', 'pointermove', 'touchstart', 'keydown'].forEach(k => window.addEventListener(k, () => { lastIn = performance.now(); }, { passive: true }));
@@ -91,10 +90,10 @@ const Main = (() => {
     function loop(now) {
       requestAnimationFrame(loop); n++;
       // Akku sparen: hinter einer offenen Seite gar nicht zeichnen, am Handy nach 8 Sekunden Ruhe nur jedes zweite Bild
-      if (page.classList.contains('open')) { skip = true; last = now; return; } const ruhe = TOUCH && now - lastIn > 8000 && !MapView.walking && !City.busy; if (ruhe && n % 2) { skip = true; return; } if (ruhe) skip = true; else if (skip) { skip = false; last = now - 16; warm = 0; }
+      if (page.classList.contains('open') || (Ort.offen && n % 6)) { skip = true; last = now; return; } const ruhe = TOUCH && now - lastIn > 8000 && !MapView.walking && !City.busy && !(sceneName === 'map' && MapView.map && MapView.map.isMoving()); if (ruhe && n % 2) { skip = true; return; } if (ruhe) skip = true; else if (skip) { skip = false; last = now - 16; warm = 0; }
       adapt(now - last); const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now; const t = now / 1000;
       if (sceneName === 'city') { City.frame(t, dt, W, H, renderer); renderer.render(City.scene, City.cam); }
-      else if (MapView.frame(t, dt, W, H)) renderer.render(MapView.scene, MapView.cam);
+      else MapView.frame(t, dt, W, H);
       if (fpsEl) { fpsN++; if (now - fpsT > 1000) { fpsEl.textContent = Math.round(fpsN * 1000 / (now - fpsT)) + ' Bilder/s, Schärfe ' + pr.toFixed(2) + ', Details ' + det; fpsN = 0; fpsT = now; } }
     }
     requestAnimationFrame(loop);
@@ -126,7 +125,9 @@ const Main = (() => {
     cv.addEventListener('wheel', e => { e.preventDefault(); const f = Math.exp(e.deltaY * 0.0012); sceneName === 'city' ? City.zoom(f) : MapView.zoom(f, e.clientX, e.clientY); }, { passive: false });
     function dist() { const a = [...ptrs.values()]; return Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y); }
   }
-  return { start, setScene, quality, fps, get fpsOn() { return !!fpsEl; }, get info() { return { pr, avg, det, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; }, get renderer() { return renderer; } };
+  // Von vorn anfangen: Wohnort behalten, wenn es schon einen gibt
+  function neu() { MapView.neuerOrt(); UI.refreshAll(); UI.setView('city'); if (!G.heim) Ort.waehlen(() => Tutorial.start()); else Tutorial.start(); }
+  return { neu, start, setScene, quality, fps, get fpsOn() { return !!fpsEl; }, get info() { return { pr, avg, det, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; }, get renderer() { return renderer; } };
 })();
 window.addEventListener('load', () => { const go = () => setTimeout(() => Main.start(), 30); document.fonts && document.fonts.load ? Promise.race([Promise.all([document.fonts.load('700 20px BC'), document.fonts.load('600 20px BC')]), new Promise(r => setTimeout(r, 1500))]).then(go, go) : go(); });
 

@@ -184,3 +184,27 @@ details.card summary{font:700 20px/1.1 BC,sans-serif;cursor:pointer}details.card
 #fotol{position:relative;overflow:hidden;cursor:pointer}#fotol input{position:absolute;inset:0;opacity:0;width:100%;height:100%;font-size:0;cursor:pointer}.camera.echt{height:min(46vh,320px);margin-bottom:12px}.camera.echt img{width:100%;height:100%;object-fit:contain;display:block}
 .big .pm{width:44px;height:44px;border-radius:10px;background:var(--p2);display:inline-flex;align-items:center;justify-content:center;vertical-align:4px;font-size:18px;margin:0 12px}
 #fps{position:absolute;right:8px;top:calc(50px + var(--st));z-index:30;background:rgba(0,0,0,.7);color:#bff08a;font:600 14px/1 BC,monospace;padding:6px 9px;border-radius:7px;pointer-events:none}
+
+/* Deutschland-Karte */
+#ml{position:absolute;inset:0;display:none;background:#8f9a96}#ml.on{display:block}#ml .maplibregl-canvas-container{width:100%;height:100%}#ml .maplibregl-canvas{outline:0}#ml .maplibregl-control-container{display:none}
+#attr{font-size:10px;max-width:70%}
+#lauf{position:absolute;left:10px;bottom:calc(72px + var(--sb));z-index:4;max-width:calc(100% - 78px)}.shopen #lauf{display:none}
+.lz{display:flex;align-items:center;gap:9px;min-height:48px;background:var(--p1);border-radius:12px;padding:6px 12px 6px 10px;box-shadow:0 2px 0 rgba(0,0,0,.4);text-align:left}.lz>.ic{width:26px;height:26px;color:var(--bl)}.lz b{display:block;font:700 18px/1.1 BC,sans-serif;font-variant-numeric:tabular-nums}.lz small{display:block;font-size:12px;line-height:1.25;color:var(--mu)}
+button.lz{background:var(--or);color:#2a1503}button.lz small,button.lz>.ic{color:#5c3008}.lz.auto{background:#5a4310}.lz.auto>.ic,.lz.auto small{color:#ffe9a8}
+#lhol{background:var(--or);color:#2a1503;border-radius:9px;min-height:38px;padding:0 13px;font:700 16px/1 BC,sans-serif;margin-left:4px}
+#app:has(#lauf:not(:empty)) #chips{bottom:calc(130px + var(--sb))}
+
+/* Wohnort */
+#ort{position:absolute;inset:0;z-index:45;display:none;background:var(--bg);overflow-y:auto;overscroll-behavior:contain}#ort.on{display:block}
+.oin{max-width:480px;margin:0 auto;padding:calc(26px + var(--st)) 18px calc(30px + var(--sb));min-height:100%}.oin h1{font-size:34px;margin-bottom:8px}.oin .btn{margin-top:14px}
+.oic{width:76px;height:76px;border-radius:20px;background:var(--p2);display:flex;align-items:center;justify-content:center;margin-bottom:16px}.oic .ic{width:44px;height:44px;color:var(--or)}.oic.puls{animation:hlp3 1s infinite alternate}@keyframes hlp3{to{background:var(--p3);transform:scale(1.05)}}
+.oder{text-align:center;margin:16px 0 8px!important}#osuch{width:100%;height:52px;border-radius:12px;border:2px solid var(--line);background:var(--p1);color:var(--tx);font:600 18px/1 Ba,sans-serif;padding:0 14px;-webkit-user-select:text;user-select:text;-webkit-appearance:none}#osuch::placeholder{color:var(--mu);font-weight:400}
+#oliste{margin:10px 0 6px}#oliste .t{padding:10px 2px}.owahl>.ic:last-child{opacity:0;color:var(--gr)}.owahl.on{box-shadow:inset 0 0 0 2px var(--gr)}.owahl.on>.ic:last-child{opacity:1}
+.olink{display:block;margin:14px auto;text-decoration:underline;color:var(--bl);min-height:44px}.oin>.sub:last-child{margin-top:12px;text-align:center}
+.schritte{margin:12px 0 4px 22px;line-height:1.5}.schritte li{margin-bottom:6px}
+a.btn{text-decoration:none}
+
+/* Tagesübersicht */
+.tagk{display:flex;gap:13px;align-items:center;margin-bottom:13px}.tagw{width:58px;height:58px;border-radius:15px;background:var(--p3);display:flex;align-items:center;justify-content:center;flex:none;color:var(--ye)}.tagw .ic{width:36px;height:36px}
+.tagz{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:12px}.tagz span{background:var(--p2);border-radius:11px;padding:9px 6px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--mu)}.tagz .ic{width:22px;height:22px}.tagz b{font:700 19px/1 BC,sans-serif;color:var(--tx)}.tagz small{font-size:12px;line-height:1.2}.tagz .gut .ic,.tagz .gut b{color:var(--gr)}
+.mehrd{margin:4px 0 6px}.mehrd summary{min-height:44px;display:flex;align-items:center;gap:8px;cursor:pointer;color:var(--bl);font-weight:600;list-style:none}.mehrd summary::-webkit-details-marker{display:none}.mehrd summary::after{content:"";width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin-left:auto;margin-right:6px}.mehrd[open] summary::after{transform:rotate(-135deg)}

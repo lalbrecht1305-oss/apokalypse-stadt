@@ -1,6 +1,10 @@
 // ===== Spiellogik und Speicherstand =====
 const SAVE_KEY = 'apokalypse-stadt-test-v1';
 let G = null; // aktueller Spielstand
+// Spielstände bis Version 3 spielten fest in Moringen. Damit sie weiterlaufen: Mittelpunkt, Stadtplatz und die damaligen Ziele.
+const ALT_HEIM = { name: 'Moringen', lat: 51.69769, lon: 9.86963, bx: 240, bz: 50, r: 1000 };
+const ALT_ORTE = [["Eisdiele Laubinger","laden",-127,-129],["Freiwillige Feuerwehr Moringen","feuerwehr",18,-84],["Heimatmuseum Moringen","museum",20,33],["Postfiliale 515","laden",-56,500],["Baumschule Rohde","garten",1129,-718],["Landgasthaus Drei Kronen","laden",107,-414],["Stadthalle","halle",212,-522],["Eichen Apotheke","apotheke",107,-318],["Grillhütte an der Specke","wald",-597,-203],["Stadtpark","park",-29,148],["Tennishalle","sport",-456,185],["Liebfrauenkirche","kirche",88,-83],["Freibad Moringen","freibad",721,-31],["Gasometer Moringen","turm",540,-584],["St.-Ulrich-Kirche","kirche",351,-735],["Aral","tanke",400,-624],["RWG Moringen","tanke",94,175],["Sporthalle KGS","sport",-402,12],["Dirttrail Moringen (Mountainbike, BMX)","sport",-520,273],["Boule-Platz","park",-4,-24],["Bushaltestelle Kirchberg","bus",1383,-455],["Bushaltestelle Buchenweg","bus",675,-623],["Bushaltestelle Northeimer Straße","bus",261,-585],["Bushaltestelle Amtsfreiheit","bus",21,-56],["Bushaltestelle Am Stadtpark","bus",-35,345],["Bushaltestelle Schule","bus",-418,196]].map(([n, k, x, z]) => ({ n, k, x, z }));
+const ALT_NEBEL = { x0: -1009.4, z0: -1360.7, x1: 1612.5, z1: 850.1, c: 20 };
 
 function rng(seed) { // mulberry32
   let a = seed >>> 0;
@@ -12,7 +16,8 @@ function newState() {
   const s = {
     v: 1, day: 1, res: { holz: 150, stein: 150, schrott: 0 }, schutz: 40,
     b: {}, surv: {}, today: null, streak: 0, verifiedPoints: 0,
-    map: { px: 0, pz: 0, revealed: '', funk: [], fund: [], fundWeek: -1, funkSeq: 0, seen: [], stufe: 0 }, travel: newTravel(), deko: [], urlaub: { an: false, rest: 5 },
+    heim: null, umland: null,
+    map: { px: 0, pz: 0, nebel: {}, orte: [], funk: [], fund: [], fundWeek: -1, funkSeq: 0, seen: [], stufe: 0 }, travel: newTravel(), deko: [], urlaub: { an: false, rest: 5 },
     tutorial: { done: false }, friendsLinked: false, log: [], stats: { tasks: 0, walked: 0 },
     echt: { an: false, datum: null }, kal: {}, timer: null, gang: null, notizen: [], ts: 0, history: [], pass: { claimed: [] }, muted: false, settings: { zeit: 'echt', grafik: 'auto' },
   };
@@ -25,14 +30,36 @@ function newTravel() { return { at: null, to: null, done: 0, visited: [], km: 0 
 function freshToday() { return { done: [], buildings: [], ehrlich: 0, walked: 0, goalPaid: false }; }
 
 function exportSave() { return 'APO1:' + btoa(unescape(encodeURIComponent(JSON.stringify(G)))); }
-function importSave(t) { try { t = t.trim(); if (!t.startsWith('APO1:')) return false; const s = JSON.parse(decodeURIComponent(escape(atob(t.slice(5).replace(/\s/g, ''))))); if (!s || s.v !== 1 || !s.b || !s.res || !s.surv || !s.map) return false; localStorage.setItem(SAVE_KEY, JSON.stringify(s)); const l = load(); if (!l) return false; G = l; return true; } catch (e) { return false; } }
+function importSave(t) { try { t = t.trim(); if (!t.startsWith('APO1:')) return false; const s = JSON.parse(decodeURIComponent(escape(atob(t.slice(5).replace(/\s/g, ''))))); if (!s || s.v !== 1 || !s.b || !s.res || !s.surv || !s.map) return false; localStorage.setItem(SAVE_KEY, JSON.stringify(s)); const l = load(); if (!l) return false; G = l; Nebel.bin.clear(); return true; } catch (e) { return false; } }
 const goalAreasOf = h => Math.min(3, (h.done || []).length);
 function save() { G.ts = Date.now(); if (typeof Cloud !== 'undefined') Cloud.geaendert(); try { localStorage.setItem(SAVE_KEY, JSON.stringify(G)); } catch (e) { /* kein Speicher verfügbar */ } }
 function load() {
-  try { const raw = localStorage.getItem(SAVE_KEY); if (raw) { const s = JSON.parse(raw); if (s && s.v === 1) { s.history = s.history || []; s.pass = s.pass || { claimed: [] }; s.settings = Object.assign({ zeit: 'echt', grafik: 'auto' }, s.settings); s.today = Object.assign(freshToday(), s.today); s.map.seen = s.map.seen || []; s.map.stufe = s.map.stufe || 0; s.travel = Object.assign(newTravel(), s.travel); s.deko = s.deko || []; s.urlaub = s.urlaub || { an: false, rest: 5 }; s.echt = s.echt || { an: false, datum: null }; if (!s.kal) { s.kal = {}; s.history.forEach(h => { s.kal[h.day] = goalAreasOf(h); }); } s.timer = s.timer || null; s.gang = s.gang || null; s.notizen = s.notizen || []; s.ts = s.ts || 1; return s; } } } catch (e) { }
+  try { const raw = localStorage.getItem(SAVE_KEY); if (raw) { const s = JSON.parse(raw); if (s && s.v === 1) { s.history = s.history || []; s.pass = s.pass || { claimed: [] }; s.settings = Object.assign({ zeit: 'echt', grafik: 'auto' }, s.settings); s.today = Object.assign(freshToday(), s.today); s.map.seen = s.map.seen || []; s.map.stufe = s.map.stufe || 0; s.travel = Object.assign(newTravel(), s.travel); s.deko = s.deko || []; s.urlaub = s.urlaub || { an: false, rest: 5 }; s.echt = s.echt || { an: false, datum: null }; if (!s.kal) { s.kal = {}; s.history.forEach(h => { s.kal[h.day] = goalAreasOf(h); }); } s.timer = s.timer || null; s.gang = s.gang || null; s.notizen = s.notizen || []; s.ts = s.ts || 1; umziehen(s); umlandSetzen(s.umland); return s; } } } catch (e) { }
   return null;
 }
-function resetGame() { const n = (G && G.notizen) || []; try { localStorage.removeItem(SAVE_KEY); } catch (e) { } G = newState(); G.notizen = n; initMapState(); save(); }
+// Alter Stand aus Version 1 bis 3: Moringen als Wohnort eintragen, Ziele und aufgedeckte Karte übernehmen
+function umziehen(s) {
+  if (s.heim || !s.map || s.map.orte) { s.map.orte = s.map.orte || []; s.map.nebel = s.map.nebel || {}; return; }
+  const m = s.map; m.orte = ALT_ORTE.slice(); m.nebel = {}; if (!s.tutorial.done && !s.stats.tasks) { m.orte = []; m.funk = []; m.fund = []; return; }
+  s.heim = Object.assign({}, ALT_HEIM); m.pz *= 1.00706; const dazu = f => { const p = ALT_ORTE.find(o => o.n === f.poi); if (p) { f.x = p.x; f.z = p.z; } return !!p; }; m.funk = (m.funk || []).filter(dazu); m.fund = (m.fund || []).filter(dazu); if (s.gang) s.gang = null;
+  if (m.revealed) try { const a = ALT_NEBEL, W = Math.ceil((a.x1 - a.x0) / a.c), H = Math.ceil((a.z1 - a.z0) / a.c), bin = atob(m.revealed), c = Math.cos(ALT_HEIM.lat * Math.PI / 180); for (let i = 0; i < W * H; i++) if (bin.charCodeAt(i >> 3) & (1 << (i & 7))) Nebel.setzen(ALT_HEIM.lat - (a.z0 + ((i / W | 0) + 0.5) * a.c) / 110540, ALT_HEIM.lon + (a.x0 + (i % W + 0.5) * a.c) / (111320 * c), m.nebel); } catch (e) { }
+  delete m.revealed;
+}
+// Aufgedeckte Karte: ein Bit pro Feld von etwa 28 mal 28 Metern, in Blöcken zu 32 mal 32. Gilt überall in Deutschland.
+const Nebel = {
+  B: 4000, L: 2500, // Felder pro Grad
+  bin: new Map(),
+  block(k, n) { if (n !== G?.map?.nebel) { const u = new Uint8Array(128), s = n[k]; if (s) { const b = atob(s); for (let i = 0; i < 128; i++) u[i] = b.charCodeAt(i); } return u; } let u = Nebel.bin.get(k); if (!u) { u = new Uint8Array(128); const s = n[k]; if (s) { const b = atob(s); for (let i = 0; i < 128; i++) u[i] = b.charCodeAt(i); } Nebel.bin.set(k, u); } return u; },
+  feld(i, j, n) { const u = Nebel.block((i >> 5) + ',' + (j >> 5), n), b = (j & 31) * 32 + (i & 31); return !!(u[b >> 3] & (1 << (b & 7))); },
+  setzeFeld(i, j, n) { const k = (i >> 5) + ',' + (j >> 5), u = Nebel.block(k, n), b = (j & 31) * 32 + (i & 31); if (u[b >> 3] & (1 << (b & 7))) return false; u[b >> 3] |= 1 << (b & 7); n[k] = btoa(String.fromCharCode(...u)); return true; },
+  setzen(lat, lon, n) { return Nebel.setzeFeld(Math.floor(lon * Nebel.L), Math.floor(lat * Nebel.B), n || G.map.nebel); },
+  da(lat, lon) { return Nebel.feld(Math.floor(lon * Nebel.L), Math.floor(lat * Nebel.B), G.map.nebel); },
+  // Kreis aufdecken, Radius in Metern
+  kreis(lat, lon, r) { const dy = r / 111195, dx = dy / Math.cos(lat * Math.PI / 180), n = G.map.nebel; let ch = false; for (let j = Math.floor((lat - dy) * Nebel.B); j <= (lat + dy) * Nebel.B; j++) for (let i = Math.floor((lon - dx) * Nebel.L); i <= (lon + dx) * Nebel.L; i++) { const a = ((j + 0.5) / Nebel.B - lat) / dy, b = ((i + 0.5) / Nebel.L - lon) / dx; if (a * a + b * b <= 1 && Nebel.setzeFeld(i, j, n)) ch = true; } return ch; },
+  // Wie viel vom Umkreis ist aufgedeckt?
+  prozent(lat, lon, r) { const dy = r / 111195, dx = dy / Math.cos(lat * Math.PI / 180); let a = 0, b = 0; for (let j = Math.floor((lat - dy) * Nebel.B); j <= (lat + dy) * Nebel.B; j++) for (let i = Math.floor((lon - dx) * Nebel.L); i <= (lon + dx) * Nebel.L; i++) { const p = ((j + 0.5) / Nebel.B - lat) / dy, q = ((i + 0.5) / Nebel.L - lon) / dx; if (p * p + q * q > 1) continue; a++; if (Nebel.feld(i, j, G.map.nebel)) b++; } return a ? Math.round(b / a * 100) : 0; },
+};
+function resetGame() { const n = (G && G.notizen) || []; try { localStorage.removeItem(SAVE_KEY); } catch (e) { } const h = G && G.heim, o = h && !h.bx ? G.map.orte : [], u = G && G.umland, gps = G && G.echt && G.echt.gps; G = newState(); G.notizen = n; if (h && o.length) { G.heim = h; G.map.orte = o; G.umland = u; G.echt.gps = gps; } Nebel.bin.clear(); initMapState(); save(); }
 
 // ----- Wetter (Saison Eiszeit) -----
 function weather(day) {
@@ -196,7 +223,7 @@ function advanceDay() {
   G.history.push(snapshot()); if (G.history.length > 14) G.history.shift();
   const goalN = goalCount(), goalOk = goalN >= GOAL_AREAS;
   const frei = G.urlaub.an && !goalOk; if (!frei) G.streak = goalOk ? G.streak + 1 : 0;
-  if (frei) ev.push({ k: 'info', ic: 'schutz', t: 'Urlaubsschild: Nichts verfällt, deine Serie bleibt.' }); else ev.push(goalOk ? { k: 'good', t: 'Tagesziel geschafft. Serie: ' + G.streak + (G.streak === 1 ? ' Tag' : ' Tage') } : { k: 'bad', t: 'Tagesziel verpasst (' + goalN + '/3 Bereiche). Serie zurück auf 0.' });
+  if (frei) ev.push({ k: 'info', ic: 'schutz', t: 'Urlaubsschild: Nichts verfällt, deine Serie bleibt.' }); else ev.push(goalOk ? { g: 'ziel', k: 'good', t: 'Tagesziel geschafft. Serie: ' + G.streak + (G.streak === 1 ? ' Tag' : ' Tage') } : { g: 'ziel', k: 'bad', t: 'Tagesziel verpasst (' + goalN + '/3 Bereiche). Serie zurück auf 0.' });
   G.kal[G.day] = goalN; G.day++;
   returnExpeditions(ev);
   if (frei) { BUILDINGS.forEach(d => { G.b[d.id].lastDay++; }); if (--G.urlaub.rest <= 0) { G.urlaub.an = false; ev.push({ k: 'warn', t: 'Dein Urlaubsschild ist für diese Saison aufgebraucht.' }); } } else G.schutz = Math.max(0, G.schutz - 8);
@@ -205,22 +232,22 @@ function advanceDay() {
     const bs = G.b[def.id]; if (!bs.built) return;
     const ds = G.day - bs.lastDay, g = graceBase(def.id, bs.level) + (G.schutz >= 50 ? 1 : 0);
     if (ds > g + 1) {
-      if (bs.level > 1) { bs.level--; ev.push({ b: def.id, k: 'bad', t: def.name + ' ist eine Stufe abgerutscht (jetzt Stufe ' + bs.level + ').' }); }
-      else ev.push({ b: def.id, k: 'bad', t: def.name + ' ist komplett verwildert.' });
+      if (bs.level > 1) { bs.level--; ev.push({ b: def.id, g: 'ab', k: 'bad', t: def.name + ' ist eine Stufe abgerutscht (jetzt Stufe ' + bs.level + ').' }); }
+      else ev.push({ b: def.id, g: 'ab', k: 'bad', t: def.name + ' ist komplett verwildert.' });
       bs.lastDay = G.day - g; bs.status = 'verwildert';
     } else if (ds > g) {
-      if (bs.status !== 'verwildert') ev.push({ k: 'warn', t: def.name + ' verwildert! Kein Ertrags-Bonus mehr. Morgen rutscht es eine Stufe ab.' });
+      if (bs.status !== 'verwildert') ev.push({ g: 'wild', n: def.name, k: 'warn', t: def.name + ' verwildert! Kein Ertrags-Bonus mehr. Morgen rutscht es eine Stufe ab.' });
       bs.status = 'verwildert';
     } else if (ds === g && ds > 0) {
-      ev.push({ k: 'warn', t: def.name + ' verwildert morgen, wenn du dort nichts machst.' });
+      ev.push({ g: 'bald', n: def.name, k: 'warn', t: def.name + ' verwildert morgen, wenn du dort nichts machst.' });
     }
   });
   SURVIVORS.forEach(sv => {
     const st = G.surv[sv.id]; if (!st.rescued || !sv.b || st.away) return;
     if (G.b[sv.b].built && G.b[sv.b].status === 'verwildert') {
       st.unhappy++;
-      if (st.unhappy >= WEGZUG && sv.id !== 'rosa') { st.rescued = false; st.house = false; st.unhappy = 0; ev.push({ k: 'bad', t: sv.name + ' hat die Stadt verlassen, weil ' + B[sv.b].name + ' verwildert ist.' }); }
-      else if (st.unhappy < WEGZUG) ev.push({ k: 'warn', t: sv.name + ' ist unzufrieden (' + B[sv.b].name + ' ist verwildert).' });
+      if (st.unhappy >= WEGZUG && sv.id !== 'rosa') { st.rescued = false; st.house = false; st.unhappy = 0; ev.push({ g: 'weg', k: 'bad', t: sv.name + ' hat die Stadt verlassen, weil ' + B[sv.b].name + ' verwildert ist.' }); }
+      else if (st.unhappy < WEGZUG) ev.push({ g: 'laune', k: 'warn', t: sv.name + ' ist unzufrieden (' + B[sv.b].name + ' ist verwildert).' });
     }
   });
   mapNewDay(ev);
@@ -232,26 +259,27 @@ function advanceDay() {
 }
 
 // ----- Karte: Funksprüche und Fundorte -----
-function initMapState() {
-  const p = poiByName('Rathaus Moringen');
-  G.map.px = BASIS.x; G.map.pz = BASIS.z + 50;
-  G.map.funk = [
-    { id: 1, poi: 'Liebfrauenkirche', surv: 'helga', until: G.day + 2 },
-    { id: 2, poi: 'Freibad Moringen', surv: 'emma', until: G.day + 3 },
-  ];
-  G.map.seen = []; G.map.stufe = 0;
-  G.map.funkSeq = 2;
-  rollFund();
+// Der Stadtplatz liegt am Wohnort. x und z sind Meter ab dem Wohnort (Osten, Süden).
+const basis = () => { const h = (G && G.heim) || ALT_HEIM; return { x: h.bx || 0, z: h.bz || 0, r: 46 }; };
+const laufRadius = () => (G.heim && G.heim.r) || 1000;
+const zumStadtplatz = p => Math.hypot(p.x - basis().x, p.z - basis().z);
+function initMapState() { const b = basis(); G.map.px = b.x; G.map.pz = b.z + 50; G.map.funk = []; G.map.fund = []; G.map.fundWeek = -1; G.map.funkSeq = 0; G.map.seen = []; G.map.stufe = 0; if ((G.map.orte || []).length) ersteSignale(); }
+// Wohnort festlegen: neue Ziele in Laufnähe. Stadt, Material und Leute bleiben.
+function setHeim(h, orte, umland) { const seen = G.map.seen, stufe = G.map.stufe; G.heim = h; G.umland = umland || null; umlandSetzen(G.umland); G.map.orte = orte; G.gang = null; initMapState(); if (G.tutorial.done) { G.map.seen = seen; G.map.stufe = stufe; } save(); }
+function ersteSignale() {
+  const R = laufRadius(), o = G.map.orte.map(p => ({ p, d: zumStadtplatz(p) })).filter(q => q.d < R * 1.25).sort((a, b) => a.d - b.d), offen = ['helga', 'emma', 'mats', 'jule', 'ben', 'kurt', 'nora'].filter(id => !G.surv[id].rescued);
+  // Das erste Signal ist bewusst nah, das zweite darf weiter weg sein
+  const a = o.find(q => q.d >= 250 && q.d <= R * 0.8) || o[0], b = o.filter(q => q !== a && q.d >= Math.min(450, R * 0.5) && Math.hypot(q.p.x - a.p.x, q.p.z - a.p.z) > 180)[0] || o.find(q => q !== a);
+  G.map.funk = []; [a, b].forEach((q, i) => { if (q && offen[i]) G.map.funk.push({ id: ++G.map.funkSeq, poi: q.p.n, x: q.p.x, z: q.p.z, surv: offen[i], until: G.day + 2 + i }); }); rollFund();
 }
-function poiByName(n) { return MAPDATA.pois.find(p => p.n === n); }
+function poiByName(n) { return G.map.orte.find(p => p.n === n) || G.map.funk.concat(G.map.fund).filter(f => f.poi === n).map(f => ({ n, x: f.x, z: f.z }))[0]; }
 function rollFund() {
   const week = Math.floor((G.day - 1) / 7);
-  if (G.map.fundWeek === week) return;
+  if (G.map.fundWeek === week || !G.map.orte.length) return;
   G.map.fundWeek = week;
-  const used = new Set(G.map.funk.map(f => f.poi).concat(['Rathaus Moringen']));
-  const r = rng(week * 4513 + 17);
-  const cand = shuffle(MAPDATA.pois.filter(p => !used.has(p.n)), r).slice(0, 6);
-  G.map.fund = cand.map((p, i) => ({ id: i + 1, poi: p.n, schrott: 3 + Math.floor(r() * 6), holz: 30 + Math.floor(r() * 4) * 10, stein: 30 + Math.floor(r() * 4) * 10, taken: false }));
+  const used = new Set(G.map.funk.map(f => f.poi)), r = rng(week * 4513 + 17);
+  const cand = shuffle(G.map.orte.filter(p => !used.has(p.n) && zumStadtplatz(p) < laufRadius() * 1.25), r).slice(0, 6);
+  G.map.fund = cand.map((p, i) => ({ id: i + 1, poi: p.n, x: p.x, z: p.z, schrott: 3 + Math.floor(r() * 6), holz: 30 + Math.floor(r() * 4) * 10, stein: 30 + Math.floor(r() * 4) * 10, taken: false }));
 }
 function mapNewDay(ev) {
   const before = G.map.funk.length;
@@ -267,10 +295,12 @@ function mapNewDay(ev) {
     if (open.length) {
       const sv = open[Math.floor(r() * Math.min(2, open.length))];
       const used = new Set(G.map.funk.map(f => f.poi).concat(G.map.fund.filter(f => !f.taken).map(f => f.poi)));
-      const pois = MAPDATA.pois.filter(p => !used.has(p.n) && p.n !== 'Rathaus Moringen').map(p => ({ n: p.n, d: Math.hypot(p.x - BASIS.x, p.z - BASIS.z) })).filter(p => p.d > 180 && p.d < 1050);
-      const p = pois[Math.floor(r() * pois.length)], frist = p.d > 650 ? 2 : 1;
-      G.map.funk.push({ id: ++G.map.funkSeq, poi: p.n, surv: sv.id, until: G.day + frist + Math.floor(r() * 2) });
-      ev.push({ k: 'info', t: 'Neuer Funkspruch: ' + sv.name + ' (' + sv.rolle + ') sendet von hier: ' + p.n + '.', ic: 'funk' });
+      const R = laufRadius(), pois = G.map.orte.filter(p => !used.has(p.n)).map(p => ({ p, d: zumStadtplatz(p) })).filter(q => q.d > 180 && q.d < R * 1.1);
+      if (pois.length) {
+      const q = pois[Math.floor(r() * pois.length)], p = q.p, frist = q.d > 650 ? 2 : 1;
+      G.map.funk.push({ id: ++G.map.funkSeq, poi: p.n, x: p.x, z: p.z, surv: sv.id, until: G.day + frist + Math.floor(r() * 2) });
+      ev.push({ g: 'funk', k: 'info', t: 'Neuer Funkspruch: ' + sv.name + ' (' + sv.rolle + ') sendet von hier: ' + p.n + '.', ic: 'funk' });
+      }
     }
   }
   const wk = G.map.fundWeek; rollFund();
@@ -286,9 +316,6 @@ function collectFund(id) {
   const f = G.map.fund.find(x => x.id === id); if (!f || f.taken) return null;
   f.taken = true; G.res.schrott += f.schrott; G.res.holz += f.holz; G.res.stein += f.stein; save(); return f;
 }
-
-// ----- Basis: freie Wiese neben dem Rathaus, 63 m Abstand zum nächsten echten Haus -----
-const BASIS = { x: 240, z: 50, r: 46 };
 
 // ----- Entdecken: neue Orte und Meilensteine -----
 function discover(names) { const neu = names.filter(n => !G.map.seen.includes(n)); G.map.seen.push(...neu); G.res.holz += neu.length * 10; G.res.stein += neu.length * 10; return neu; }
@@ -318,10 +345,13 @@ function returnExpeditions(ev) { onExped().forEach(s => { const st = G.surv[s.id
 // ----- Fernreise: deine echten Meter bewegen den Trupp über die Weltkarte -----
 const FAHRZEUG = [null, { name: 'dem Fahrrad', x: 3, icon: 'fahrrad' }, { name: 'Draisine', x: 25, icon: 'reise' }, { name: 'Zeppelin', x: 400, icon: 'zeppelin' }];
 const EBENE = [null, 'Umland', 'Deutschland', 'Welt'], EBENE_BRAUCHT = [0, 0, 3, 4]; // so viele Ziele der Ebene davor
-const O = Object.fromEntries(WORLD.orte.map(o => [o.id, o]));
+const O = Object.fromEntries(WORLD.orte.map(o => [o.id, o])), WELT_ALLE = WORLD.orte.slice();
+// Umland und Startpunkt der Fernreise hängen am Wohnort
+function umlandSetzen(u) { const alt = WELT_ALLE.filter(o => o.e === 1), rest = WELT_ALLE.filter(o => o.e > 1); WORLD.orte = (u && u.length > 3 ? u : alt).concat(rest); WORLD.orte.forEach(o => { O[o.id] = o; }); }
+const reiseStart = () => G && G.heim && !(G.heim.bx) ? [G.heim.lon, G.heim.lat] : WORLD.home;
 function kmBetween(a, b) { const R = 6371, q = Math.PI / 180, d = (b[1] - a[1]) * q, e = (b[0] - a[0]) * q, h = Math.sin(d / 2) ** 2 + Math.cos(a[1] * q) * Math.cos(b[1] * q) * Math.sin(e / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); }
-function travelPos() { return G.travel.at ? O[G.travel.at].c : WORLD.home; }
-function levelOpen(e) { return e === 1 || G.travel.visited.filter(v => O[v].e === e - 1).length >= EBENE_BRAUCHT[e]; }
+function travelPos() { return G.travel.at && O[G.travel.at] ? O[G.travel.at].c : reiseStart(); }
+function levelOpen(e) { return e === 1 || G.travel.visited.filter(v => O[v] && O[v].e === e - 1).length >= EBENE_BRAUCHT[e]; }
 function travelInfo(id) { const o = O[id], km = kmBetween(travelPos(), o.c), f = FAHRZEUG[o.e]; return { o, km, f, real: km / f.x, open: levelOpen(o.e), visited: G.travel.visited.includes(id), loot: { schrott: [0, 4, 9, 18][o.e] + Math.round(km / f.x / 3), holz: [0, 60, 140, 300][o.e], stein: [0, 60, 140, 300][o.e] } }; }
 function startTravel(id) { const i = travelInfo(id); if (!i.open || i.visited) return { err: 'Dahin geht es noch nicht.' }; G.travel.to = id; G.travel.done = 0; G.travel.loot = i.loot; save(); return { ok: true }; }
 function travelAdd(m) {

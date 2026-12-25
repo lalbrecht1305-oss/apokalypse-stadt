@@ -6,9 +6,9 @@ rd = lambda *a: open(os.path.join(*a), encoding='utf-8').read()
 FILES = [f for f in rd(S, 'reihenfolge.txt').split() if f]
 js = '\n'.join(rd(S, f) for f in FILES)
 three = rd(P, 'node_modules/three/build/three.min.js')
-data = 'const MAPDATA=' + rd(S, 'moringen.json') + ';'
-if os.path.exists(os.path.join(S, 'welt.json')): data += 'const WORLD=' + rd(S, 'welt.json') + ';'
-css = rd(S, 'style.css')
+karte = rd(P, 'node_modules/maplibre-gl/dist/maplibre-gl.js')
+data = 'const WORLD=' + rd(S, 'welt.json') + ';'
+css = '.maplibregl-canvas-container,.maplibregl-canvas{position:absolute;left:0;top:0}.maplibregl-canvas-container.maplibregl-interactive{cursor:grab;user-select:none}.maplibregl-canvas-container.maplibregl-touch-zoom-rotate.maplibregl-touch-drag-pan,.maplibregl-canvas-container.maplibregl-touch-zoom-rotate.maplibregl-touch-drag-pan .maplibregl-canvas{touch-action:none}.maplibregl-canvas-container.maplibregl-interactive:active{cursor:grabbing}' + rd(S, 'style.css')
 for name in ('barlow-condensed-latin-600-normal', 'barlow-condensed-latin-700-normal', 'barlow-latin-400-normal', 'barlow-latin-600-normal'):
     fam = 'barlow-condensed' if 'condensed' in name else 'barlow'
     f = os.path.join(P, 'node_modules/@fontsource', fam, 'files', name + '.woff2')
@@ -16,7 +16,7 @@ for name in ('barlow-condensed-latin-600-normal', 'barlow-condensed-latin-700-no
 def page(threetag, extra=''):
     return f'''<!DOCTYPE html>
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Apokalypse-Stadt – Testversion (Moringen)</title>
+<title>Apokalypse-Stadt</title>
 {extra}
 <meta name="theme-color" content="#0f1a20"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Apokalypse-Stadt">
 <style>{css}</style></head>
@@ -29,14 +29,12 @@ os.makedirs(os.path.join(P, 'dist'), exist_ok=True)
 def out(n, h):
     os.makedirs(os.path.dirname(os.path.join(P, 'dist', n)), exist_ok=True)
     open(os.path.join(P, 'dist', n), 'w', encoding='utf-8').write(h); print(n, len(h.encode()) // 1024, 'KB')
-out('Apokalypse-Stadt Testversion.html', page(f'<script>{three}</script>'))
-meta = '<meta name="claude:search" content="Spielbare Testversion eines Aufbauspiels: Man baut eine verwilderte Stadt nach der Apokalypse wieder auf, indem man echte Alltagsaufgaben wie Sport, Lernen oder Aufräumen erledigt. Mit Alltag-Modus (echte Tage, Timer, Kamera), 3D-Stadt, Karte von Moringen, Weltkarte. Motivations-App, Habit-Tracker als Spiel.">'
-out('online.html', page('<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>', meta))
 if os.path.exists(os.path.join(S, 'pwa')):
-    out('PWA/index.html', page(f'<script>{three}</script>', '<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png">'))
+    out('PWA/index.html', page('<script src="three.js"></script><script src="karte.js"></script>', '<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png">'))
     import shutil
     import hashlib
     ver = hashlib.sha1((js + css + data).encode()).hexdigest()[:10]
     for f in os.listdir(os.path.join(S, 'pwa')):
         shutil.copy(os.path.join(S, 'pwa', f), os.path.join(P, 'dist/PWA', f))
+    out('PWA/three.js', three); out('PWA/karte.js', karte.replace('//# sourceMappingURL=maplibre-gl.js.map', '')); shutil.copy(os.path.join(S, 'daten/orte.json'), os.path.join(P, 'dist/PWA/orte.json'))
     q = os.path.join(P, 'dist/PWA/sw.js'); t = open(q, encoding='utf-8').read().replace('__VERSION__', ver); open(q, 'w', encoding='utf-8').write(t)

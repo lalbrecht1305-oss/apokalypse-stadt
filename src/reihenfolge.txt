@@ -5,9 +5,12 @@ icons.js
 gfx.js
 models.js
 city.js
+geo.js
+lauf.js
 world.js
 map.js
 ui.js
+ort.js
 extras.js
 alltag.js
 main.js
