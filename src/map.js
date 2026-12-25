@@ -238,6 +238,8 @@ const MapView = (() => {
 
   // ----- Jedes Bild -----
   let nacht = -1, takt = 0, letztZ = 0, angefasst = 0; function frame(t, dt, w, h) {
+    const da = bereit && (geladen || stuecke.size > 2); $('ml').classList.toggle('laedt', !da && !fehler); labelLayer.style.visibility = da ? '' : 'hidden'; // Schilder erst zeigen, wenn die Karte darunter da ist
+   
     City.tick(t, dt); const L = City.light; if (worldOn) { World.draw(t, dt); return false; } if (!map) return false;
     hemi.color.copy(L.hemi.color); hemi.groundColor.copy(L.hemi.groundColor); hemi.intensity = L.hemi.intensity * 1.1; sun.color.copy(L.sun.color); sun.intensity = L.sun.intensity; sun.position.copy(L.sun.position); FU.uMist.value.setRGB(0.17, 0.23, 0.28).multiplyScalar(1 - L.night * 0.78);
     const z = map.getZoom(); FU.uMistA.value = Math.max(0, Math.min(0.88, (z - 11.6) / 2.6)); ground.material.uniforms.uNah.value = Math.max(0, Math.min(1, (z - 12.5) / 2)); const n = L.night > 0.5 ? 1 : 0; if (n !== nacht && bereit) { nacht = n; ['strname', 'teil', 'dorf', 'kstadt', 'gstadt'].forEach(i => { map.setPaintProperty(i, 'text-color', n ? '#e6eeee' : '#23343a'); map.setPaintProperty(i, 'text-halo-color', n ? 'rgba(12,22,30,.85)' : 'rgba(233,238,236,.85)'); }); }
