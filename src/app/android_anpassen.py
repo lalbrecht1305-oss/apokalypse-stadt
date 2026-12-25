@@ -11,7 +11,7 @@ z = ''.join('    <uses-permission android:name="android.permission.%s" />\n' % p
 z += '    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" tools:node="replace" />\n'  # ab Android 13 reicht USE_EXACT_ALARM, sonst springt die App beim Timer in die Einstellungen
 z += '    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />\n'
 z += ''.join('    <uses-permission android:name="%s" tools:node="remove" />\n' % p for p in weg)
-z += '    <uses-feature android:name="android.hardware.location.gps" android:required="false" />\n    <queries><intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.HOME" /></intent><intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent></queries>\n'
+z += '    <uses-feature android:name="android.hardware.location.gps" android:required="false" />\n    <queries><intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.HOME" /></intent><intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent><intent><action android:name="android.media.action.IMAGE_CAPTURE" /></intent></queries>\n'
 m = m.replace('</manifest>', z + '</manifest>')
 m = m.replace('android:name=".MainActivity"', 'android:name=".MainActivity"\n            android:screenOrientation="portrait"', 1)
 m = m.replace('</application>', '''    <service android:name=".Sperre" android:exported="false" android:foregroundServiceType="specialUse">
