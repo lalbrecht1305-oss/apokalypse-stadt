@@ -35,6 +35,7 @@ Tests (export NODE_PATH=<Ordner mit playwright>, vorher bauen; BILDER=ordner leg
 - test_karte.js       Karte, Wohnort, alter Spielstand, Funkspruch zu Fuß und mit dem Auto
 - test_alltag.js      echte Tage, Timer, Foto, Wege, zweites Gerät
 - test_tage.js        30 Tage nur mit den Vorschlägen, Gedenkorte
+- test_netz.js         schlechtes Netz: Kartendaten klappen erst beim 3. Versuch
 - test_grafik.js      Handy wirft die 3D-Grafik weg
 - test_funktionen.js, test_dauer.js   alle Funktionen, offline, 880 Zufallsklicks
 - sim.js              Balance: 4 Spielertypen über 42 Tage

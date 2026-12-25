@@ -34,11 +34,21 @@ const Geo = (() => {
     return out;
   }
   let tpl = null; const kacheln = new Map();
-  async function vorlage() { if (tpl) return tpl; const r = await fetch(TILEJSON); if (!r.ok) throw new Error('Karte ' + r.status); tpl = (await r.json()).tiles[0]; return tpl; }
+  // Schlechtes Netz: bis zu 4 Versuche mit kurzer Pause, jeder höchstens 20 Sekunden
+  async function holen(url) {
+    for (let v = 0; ; v++) {
+      const ab = new AbortController(), uhr = setTimeout(() => ab.abort(), 20000);
+      try { const r = await fetch(url, { signal: ab.signal }); if (r.status >= 500 && v < 3) throw new Error('Server ' + r.status); const b = r.status === 204 || !r.ok ? null : await r.arrayBuffer(); return { status: r.status, ok: r.ok, b }; }
+      catch (e) { if (v >= 3) throw e; await new Promise(f => setTimeout(f, [600, 1800, 4000][v])); }
+      finally { clearTimeout(uhr); }
+    }
+  }
+  const alsJson = r => JSON.parse(new TextDecoder().decode(r.b));
+  async function vorlage() { if (tpl) return tpl; const r = await holen(TILEJSON); if (!r.ok) throw new Error('Karte ' + r.status); tpl = alsJson(r).tiles[0]; return tpl; }
   const LAYER = ['poi', 'transportation', 'transportation_name', 'building', 'landcover', 'landuse', 'water', 'park'];
   function kachel(x, y) { // immer Zoom 14
     const k = x + '/' + y; if (kacheln.has(k)) return kacheln.get(k);
-    const p = vorlage().then(t => fetch(t.replace('{z}', 14).replace('{x}', x).replace('{y}', y))).then(r => { if (r.status === 204 || r.status === 404) return new ArrayBuffer(0); if (!r.ok) throw new Error('Kachel ' + r.status); return r.arrayBuffer(); }).then(b => Object.assign(lesen(b, LAYER), { x, y }));
+    const p = vorlage().then(t => holen(t.replace('{z}', 14).replace('{x}', x).replace('{y}', y))).then(r => { if (r.status === 204 || r.status === 404) return new ArrayBuffer(0); if (!r.ok) throw new Error('Kachel ' + r.status); return r.b; }).then(b => Object.assign(lesen(b, LAYER), { x, y }));
     kacheln.set(k, p); p.catch(() => kacheln.delete(k)); if (kacheln.size > 24) kacheln.delete(kacheln.keys().next().value); return p;
   }
   const N14 = 2 ** 14, tx = lon => (lon + 180) / 360 * N14, ty = lat => (1 - mercY(lat) / Math.PI) / 2 * N14;
@@ -80,7 +90,7 @@ const Geo = (() => {
 
   // ----- Ortsliste für die Suche (GeoNames), wird nur bei Bedarf geladen -----
   let liste = null; const norm = s => s.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').normalize('NFD').replace(/[^a-z0-9]+/g, ' ').trim();
-  async function ortsliste() { if (liste) return liste; const r = await fetch('orte.json'); if (!r.ok) throw new Error('Ortsliste'); const j = await r.json(); liste = j.o.map(o => ({ n: o[0], plz: o[1], kreis: j.k[o[2]] || '', lat: o[3] / 1000, lon: o[4] / 1000, pop: o[5], q: norm(o[0]) })); return liste; }
+  async function ortsliste() { if (liste) return liste; const r = await holen('orte.json'); if (!r.ok) throw new Error('Ortsliste'); const j = alsJson(r); liste = j.o.map(o => ({ n: o[0], plz: o[1], kreis: j.k[o[2]] || '', lat: o[3] / 1000, lon: o[4] / 1000, pop: o[5], q: norm(o[0]) })); return liste; }
   async function suchen(t) { const l = await ortsliste(), z = t.trim(); if (/^\d{3,5}$/.test(z)) return l.filter(o => o.plz.startsWith(z)).slice(0, 12); const q = norm(z.replace(/^\d{5}\s+/, '')); if (q.length < 2) return []; const a = [], b = [], c = []; for (const o of l) { if (o.q === q) a.push(o); else if (o.q.startsWith(q)) b.push(o); else if (o.q.includes(' ' + q)) c.push(o); if (a.length + b.length > 60) break; } return a.concat(b, c).slice(0, 12); }
   async function naechster(lat, lon) { const l = await ortsliste(); let b = null, bd = 1e9; for (const o of l) { if (Math.abs(o.lat - lat) > 0.15) continue; const d = meter(o, { lat, lon }) - Math.min(1500, o.pop / 20); if (d < bd) { bd = d; b = o; } } return b; }
   // Zehn Ziele fürs „Umland“ der Fernreise, in alle Richtungen verteilt
