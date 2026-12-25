@@ -1,6 +1,6 @@
 # Baut aus den Quelldateien eine einzige HTML-Datei (offline spielbar) und eine Online-Variante (three.js vom CDN).
 # Aufruf: python3 src/bauen.py   (im Projektordner; three.js 0.149 unter node_modules, siehe LIESMICH.txt)
-import os, sys, base64
+import os, sys, base64, re
 S = os.path.dirname(os.path.abspath(__file__)); P = os.path.dirname(S)
 rd = lambda *a: open(os.path.join(*a), encoding='utf-8').read()
 FILES = [f for f in rd(S, 'reihenfolge.txt').split() if f]
@@ -13,6 +13,12 @@ for name in ('barlow-condensed-latin-600-normal', 'barlow-condensed-latin-700-no
     fam = 'barlow-condensed' if 'condensed' in name else 'barlow'
     f = os.path.join(P, 'node_modules/@fontsource', fam, 'files', name + '.woff2')
     if ('{{' + name + '}}') in css: css = css.replace('{{' + name + '}}', 'data:font/woff2;base64,' + base64.b64encode(open(f, 'rb').read()).decode())
+# Browser vor 2021 (Android-Handys ohne aktuelle WebView) kennen inset: nicht, die Seite bliebe dunkel. Deshalb ausschreiben.
+def inset(m):
+    v = m.group(2).split(); o = v[0]; r = v[1] if len(v) > 1 else o; u = v[2] if len(v) > 2 else o; l = v[3] if len(v) > 3 else r
+    return f'{m.group(1)}top:{o};right:{r};bottom:{u};left:{l}'
+css = re.sub(r'([{;])\s*inset:([^;}]+)', inset, css)
+ALT = "<script>try{new Function('a','return a?.b??1')}catch(e){var s=document.getElementById('loadtxt');if(s)s.innerHTML='Dein Handy braucht erst ein Update: Bitte im Play Store <b>Android System WebView</b> und <b>Chrome</b> aktualisieren, dann neu starten.'}</script>"
 def page(threetag, extra=''):
     return f'''<!DOCTYPE html>
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
@@ -21,6 +27,7 @@ def page(threetag, extra=''):
 <meta name="theme-color" content="#0f1a20"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Apokalypse-Stadt">
 <style>{css}</style></head>
 <body>{rd(S, 'body.html')}
+{ALT}
 {threetag}
 <script>{data}</script>
 <script>{js}</script>
