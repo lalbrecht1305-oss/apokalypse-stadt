@@ -40,7 +40,8 @@ import java.util.TreeSet;
 /**
  * Handysperre: legt nur über Ablenker (Videos, soziale Netzwerke, Spiele) einen Hinweis. Alles andere bleibt immer offen.
  * Grundsatz: Im Zweifel offen. Unbekannte Apps, System-Apps, Anrufe und Nachrichten werden nie gesperrt.
- * Die Sperre lebt nur im Speicher: Timer um, Notausgang, App beendet oder Handy neu gestartet, dann ist sie weg.
+ * Raus geht es immer: Timer um, Code im Spiel, Notausgang, Handy neu gestartet oder „Beenden erzwingen“.
+ * Beendet Android die App nur, um Speicher zu sparen, macht die Sperre mit der Restzeit weiter.
  */
 public class Sperre extends Service {
     static final long MAX = 3 * 3600_000L, NOT = 30_000L;
@@ -75,6 +76,12 @@ public class Sperre extends Service {
         return r;
     }
 
+    // Kurzer Merkzettel auf dem Handy, gilt nur bis zum nächsten Neustart
+    static android.content.SharedPreferences merkzettel(Context c) { return c.getSharedPreferences("sperre", MODE_PRIVATE); }
+    static int startNr(Context c) { return Settings.Global.getInt(c.getContentResolver(), Settings.Global.BOOT_COUNT, 0); }
+    static void vergiss(Context c) { merkzettel(c).edit().clear().apply(); }
+    private void merke() { merkzettel(this).edit().putLong("ende", ende).putLong("not", notEnde).putInt("start", startNr(this)).apply(); }
+
     static long rest() { return Math.max(0, ende - SystemClock.elapsedRealtime()); }
 
     private final Handler h = new Handler(Looper.getMainLooper());
@@ -89,14 +96,19 @@ public class Sperre extends Service {
     @Override public int onStartCommand(Intent i, int flags, int id) {
         String was = i == null ? null : i.getAction();
         if ("not".equals(was) && an) { notStart(); return START_NOT_STICKY; }
-        long ms = i == null ? 0 : i.getLongExtra("ms", 0);
+        long ms = i == null ? 0 : i.getLongExtra("ms", 0), altNot = 0;
+        if (i == null && !an) { // Android hat den Dienst nach einem Speicher-Rauswurf neu gestartet
+            android.content.SharedPreferences p = merkzettel(this); long e = p.getLong("ende", 0), jetzt = SystemClock.elapsedRealtime();
+            if (p.getInt("start", -1) == startNr(this) && e > jetzt && e - jetzt <= MAX) { ms = e - jetzt; altNot = p.getLong("not", 0); }
+            android.util.Log.w("Apo", "Sperre nach Rauswurf, Rest " + ms / 1000 + " s");
+        }
         try {
             if (Build.VERSION.SDK_INT >= 34) startForeground(77, notiz(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE); else startForeground(77, notiz());
-        } catch (Exception e) { an = false; stopSelf(); return START_NOT_STICKY; }
+        } catch (Exception e) { android.util.Log.w("Apo", "Dienst durfte nicht starten: " + e); vergiss(this); an = false; stopSelf(); return START_NOT_STICKY; }
         if (ms <= 0) { schluss("spiel"); return START_NOT_STICKY; }
-        ende = SystemClock.elapsedRealtime() + Math.min(ms, MAX); notEnde = 0; grund = ""; an = true; vorn = null; gelesen = System.currentTimeMillis() - 3600_000L; notizStand = -1;
+        ende = SystemClock.elapsedRealtime() + Math.min(ms, MAX); notEnde = altNot; merke(); grund = ""; an = true; vorn = null; gelesen = System.currentTimeMillis() - 3600_000L; notizStand = -1;
         h.removeCallbacks(takt); h.post(takt);
-        return START_NOT_STICKY;
+        return START_STICKY;
     }
 
     private final Runnable takt = new Runnable() {
@@ -162,7 +174,7 @@ public class Sperre extends Service {
         notKnopf.setText(notEnde > 0 ? "Notausgang läuft …" : "Notausgang");
         notText.setText(notEnde > 0 ? "Noch " + Math.max(1, (notEnde - SystemClock.elapsedRealtime() + 999) / 1000) + " Sekunden, dann ist alles offen." : "Geht ohne Code. Nach 30 Sekunden ist die Sperre weg.");
     }
-    private void notStart() { if (notEnde == 0) notEnde = SystemClock.elapsedRealtime() + NOT; texte(); }
+    private void notStart() { if (notEnde == 0) notEnde = SystemClock.elapsedRealtime() + NOT; merke(); texte(); }
 
     private Notification notiz() {
         NotificationManager n = (NotificationManager) getSystemService(NOTIFICATION_SERVICE); n.createNotificationChannel(new NotificationChannel("sperre", "Handysperre", NotificationManager.IMPORTANCE_LOW));
@@ -174,6 +186,6 @@ public class Sperre extends Service {
             .addAction(new Notification.Action.Builder(null, "Notausgang (30 Sek.)", not).build()).build();
     }
 
-    private void schluss(String g) { grund = g; an = false; notEnde = 0; h.removeCallbacks(takt); weg(); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(); }
+    private void schluss(String g) { vergiss(this); grund = g; an = false; notEnde = 0; h.removeCallbacks(takt); weg(); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(); }
     @Override public void onDestroy() { an = false; h.removeCallbacksAndMessages(null); weg(); super.onDestroy(); }
 }
