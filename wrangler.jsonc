@@ -2,5 +2,7 @@
   // Server fuer Freunde, Rangliste und Besuche (Cloudflare, kostenloser Tarif). Jeder Stand auf main wird automatisch veroeffentlicht.
   "name": "apokalypse-stadt",
   "main": "server/worker.js",
-  "compatibility_date": "2026-12-01"
+  "compatibility_date": "2026-12-01",
+  "durable_objects": { "bindings": [{ "name": "WELT", "class_name": "Welt" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Welt"] }]
 }
