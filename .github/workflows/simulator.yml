@@ -46,6 +46,13 @@ jobs:
           xcrun simctl openurl $U "apostadt://e/$C"; for i in 20 21 22 23 24 25 26; do sleep 10; xcrun simctl io $U screenshot b/$i.png || true; done
           curl -s -X POST $S/loeschen -d "{\"key\":\"$K\"}"
           tail -60 app.log; zip -qr Simulator.zip b app.log
-      - name: Bereitstellen
-        env: { GH_TOKEN: '${{ github.token }}' }
-        run: gh release upload pruefung Simulator.zip --clobber
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Simulator
+          path: |
+            b
+            ergebnis.txt
+            app.log
+            *.log
+          if-no-files-found: ignore

@@ -58,7 +58,12 @@ jobs:
             adb install -g paket/app.apk
             node src/app/speichertest.mjs
       - if: always()
-        env: { GH_TOKEN: '${{ github.token }}' }
-        run: |
-          zip -qr Speicher-${{ matrix.api }}-${{ matrix.lauf }}.zip b || true
-          gh release upload pruefung Speicher-${{ matrix.api }}-${{ matrix.lauf }}.zip --clobber
+        uses: actions/upload-artifact@v4
+        with:
+          name: Speicher-${{ matrix.api }}-${{ matrix.lauf }}
+          path: |
+            b
+            ergebnis.txt
+            app.log
+            *.log
+          if-no-files-found: ignore

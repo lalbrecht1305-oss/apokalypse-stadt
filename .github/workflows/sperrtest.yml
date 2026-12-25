@@ -58,7 +58,12 @@ jobs:
             adb install -g paket/app.apk
             node src/app/sperrtest.mjs
       - if: always()
-        env: { GH_TOKEN: '${{ github.token }}' }
-        run: |
-          zip -qr Android-${{ matrix.api }}-${{ matrix.lauf }}.zip b ergebnis.txt || true
-          gh release upload pruefung Android-${{ matrix.api }}-${{ matrix.lauf }}.zip --clobber
+        uses: actions/upload-artifact@v4
+        with:
+          name: Android-${{ matrix.api }}-${{ matrix.lauf }}
+          path: |
+            b
+            ergebnis.txt
+            app.log
+            *.log
+          if-no-files-found: ignore
