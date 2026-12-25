@@ -14,7 +14,7 @@ z += '    <uses-feature android:name="android.hardware.location.gps" android:req
 m = m.replace('</manifest>', z + '</manifest>')
 m = m.replace('android:name=".MainActivity"', 'android:name=".MainActivity"\n            android:screenOrientation="portrait"', 1)
 open(A + '/AndroidManifest.xml', 'w', encoding='utf-8').write(m)
-shutil.copy('src/app/android/Handyzeit.java', J + '/Handyzeit.java')
+shutil.copy('src/app/java/Handyzeit.java', J + '/Handyzeit.java')
 open(J + '/MainActivity.java', 'w').write('''package de.apokalypsestadt.app;
 
 import android.os.Bundle;

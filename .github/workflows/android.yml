@@ -34,7 +34,10 @@ jobs:
         env: { NUMMER: '${{ github.run_number }}' }
         run: |
           pip install pillow --break-system-packages -q || pip install pillow -q
-          npx cap add android && python3 src/app/android_anpassen.py && npx cap sync android
+          npx cap add android
+          python3 src/app/android_anpassen.py
+          npx cap sync android
+          grep -q 'Handyzeit' android/app/src/main/java/de/apokalypsestadt/app/MainActivity.java
           cd android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon -q 2>&1 | tail -60
           test -f app/build/outputs/apk/debug/app-debug.apk
       - name: Pruefen und bereitstellen
