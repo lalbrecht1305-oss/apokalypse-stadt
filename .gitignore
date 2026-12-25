@@ -8,3 +8,4 @@ App.entitlements
 ios/
 android/
 build/
+.wrangler/
