@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['src/**', 'package.json', 'capacitor.config.json', '.github/workflows/iphone.yml']
+    paths: ['src/app/BAU', '.github/workflows/iphone.yml'] # Mac-Rechner sind knapp: nur bauen, wenn die Nummer in src/app/BAU steigt
 permissions:
   contents: write
 concurrency:
@@ -11,15 +11,28 @@ concurrency:
   cancel-in-progress: true
 jobs:
   ipa:
-    runs-on: macos-latest
-    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-26-intel, macos-26, xcode-27]
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+      - name: Schon von einem anderen Mac gebaut?
+        id: da
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          if gh release view test --json body --jq .body 2>/dev/null | grep -q "${{ github.sha }}"; then echo "fertig=1" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/setup-node@v4
+        if: steps.da.outputs.fertig != '1'
         with: { node-version: 24 }
-      - run: npm ci
-      - run: python3 src/bauen.py
+      - if: steps.da.outputs.fertig != '1'
+        run: npm ci
+      - if: steps.da.outputs.fertig != '1'
+        run: python3 src/bauen.py
       - name: Projekt erzeugen
+        if: steps.da.outputs.fertig != '1'
         run: |
           xcodebuild -version
           npx cap add ios
@@ -27,12 +40,14 @@ jobs:
           npx cap sync ios
           ls -la ios ios/App
       - name: Bauen
+        if: steps.da.outputs.fertig != '1'
         run: |
           set -o pipefail
           if [ -d ios/App/App.xcworkspace ]; then W="-workspace ios/App/App.xcworkspace"; else W="-project ios/App/App.xcodeproj"; fi
           xcodebuild $W -scheme App -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" MARKETING_VERSION=4.0 CURRENT_PROJECT_VERSION=${{ github.run_number }} build > bau.log 2>&1 || { grep -n "error:" bau.log | head -30; tail -40 bau.log; exit 1; }
           tail -3 bau.log
       - name: Einpacken
+        if: steps.da.outputs.fertig != '1'
         run: |
           A=build/Build/Products/Release-iphoneos/App.app
           test -d "$A"
@@ -44,7 +59,9 @@ jobs:
           ls -la Apokalypse-Stadt.ipa
           plutil -p "$A/Info.plist" | grep -E "Bundle|Usage|Minimum"
       - name: Bereitstellen
+        if: steps.da.outputs.fertig != '1'
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           gh release view test >/dev/null 2>&1 || gh release create test --prerelease --title "Testversion" --notes "Private Testversion. Dateien werden bei jeder Aenderung ersetzt."
           gh release upload test Apokalypse-Stadt.ipa --clobber
+          gh release edit test --notes "Private Testversion. Dateien werden bei jeder Aenderung ersetzt. iPhone-Stand: ${{ github.sha }}"
