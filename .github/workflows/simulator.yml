@@ -31,7 +31,10 @@ jobs:
           if [ -d ios/App/App.xcworkspace ]; then W="-workspace ios/App/App.xcworkspace"; else W="-project ios/App/App.xcodeproj"; fi
           xcodebuild $W -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build > bau.log 2>&1 || { grep -n "error:" bau.log | head; tail -30 bau.log; exit 1; }
       - name: Starten und fotografieren
+        timeout-minutes: 25
         run: |
+          t() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+          (while sleep 30; do echo "-- $(date -u +%T)"; grep -a SELBST app.log | tail -2 | cut -c1-250; done) &
           xcrun simctl list devices available | grep iPhone | head -20
           U=$(xcrun simctl list devices available | grep -E "iPhone 17 Pro \(" | head -1 | grep -oE '[0-9A-F-]{36}'); [ -n "$U" ] || U=$(xcrun simctl list devices available | grep iPhone | head -1 | grep -oE '[0-9A-F-]{36}')
           xcrun simctl boot $U; xcrun simctl bootstatus $U -b | tail -2
@@ -40,12 +43,12 @@ jobs:
           xcrun simctl location $U set 51.69915,9.87107
           xcrun simctl privacy $U grant location de.apokalypsestadt.app; xcrun simctl privacy $U grant motion de.apokalypsestadt.app || true
           xcrun simctl launch --console-pty $U de.apokalypsestadt.app > app.log 2>&1 &
-          mkdir -p b; for i in 1 2 3 4 5 6 7 8 9 10 11 12; do sleep 25; xcrun simctl io $U screenshot b/$i.png || true; done
+          mkdir -p b; for i in 1 2 3 4 5 6 7 8 9 10 11 12; do sleep 25; t 20 xcrun simctl io $U screenshot b/$i.png || true; done
           for i in $(seq 40); do grep -q "warte auf Link" app.log && break; sleep 10; done; sleep 5
-          S=https://apokalypse-stadt.lalbrecht1305.workers.dev; R=$(curl -s -X POST $S/neu -d '{"name":"TestA"}'); C=$(echo "$R" | python3 -c "import json,sys;print(json.load(sys.stdin)['code'])"); K=$(echo "$R" | python3 -c "import json,sys;print(json.load(sys.stdin)['key'])")
-          xcrun simctl openurl $U "apostadt://e/$C"; for i in 20 21 22 23 24 25 26; do sleep 10; xcrun simctl io $U screenshot b/$i.png || true; done
-          curl -s -X POST $S/loeschen -d "{\"key\":\"$K\"}"
-          tail -60 app.log; zip -qr Simulator.zip b app.log
+          S=https://apokalypse-stadt.lalbrecht1305.workers.dev; R=$(curl -s -m 30 -X POST $S/neu -d '{"name":"TestA"}'); C=$(echo "$R" | python3 -c "import json,sys;print(json.load(sys.stdin)['code'])"); K=$(echo "$R" | python3 -c "import json,sys;print(json.load(sys.stdin)['key'])")
+          echo "oeffne Link"; t 60 xcrun simctl openurl $U "apostadt://e/$C" || echo "openurl haengt"; for i in 20 21 22 23 24 25 26; do sleep 10; t 20 xcrun simctl io $U screenshot b/$i.png || true; done
+          curl -s -m 30 -X POST $S/loeschen -d "{\"key\":\"$K\"}"
+          tail -60 app.log
       - if: always()
         uses: actions/upload-artifact@v4
         with:
