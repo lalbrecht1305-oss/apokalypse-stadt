@@ -2,7 +2,7 @@
 // Gespeichert werden nur: selbst gewählter Name, Punkte, Spieltag, Aussehen der Stadt, wer mit wem gekoppelt ist.
 // Nie: Standort, Wohnort, Fotos, Messwerte, Mail, Telefonnummer, IP-Adresse.
 import { DurableObject } from 'cloudflare:workers';
-const WEB = 'https://lalbrecht1305-oss.github.io/apokalypse-stadt/', APK = 'https://github.com/lalbrecht1305-oss/apokalypse-stadt/releases/tag/test';
+const WEB = 'https://lalbrecht1305-oss.github.io/apokalypse-stadt/', APK = 'https://github.com/lalbrecht1305-oss/apokalypse-stadt/releases/download/test/Apokalypse-Stadt.apk';
 const ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', MAX_SPIELER = 1000, MAX_FREUNDE = 60; // ohne I, L, O, 0, 1, die verwechselt man
 const KOPF = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type', 'access-control-allow-methods': 'POST, GET, OPTIONS', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' };
 const json = (o, s = 200) => Response.json(o, { status: s, headers: KOPF });

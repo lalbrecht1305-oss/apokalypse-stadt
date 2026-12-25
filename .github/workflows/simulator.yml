@@ -36,6 +36,7 @@ jobs:
           U=$(xcrun simctl list devices available | grep -E "iPhone 17 Pro \(" | head -1 | grep -oE '[0-9A-F-]{36}'); [ -n "$U" ] || U=$(xcrun simctl list devices available | grep iPhone | head -1 | grep -oE '[0-9A-F-]{36}')
           xcrun simctl boot $U; xcrun simctl bootstatus $U -b | tail -2
           A=build/Build/Products/Debug-iphonesimulator/App.app; xcrun simctl install $U "$A"
+          xcrun simctl spawn $U defaults write com.apple.launchservices.schemeapproval "com.apple.CoreSimulator.CoreSimulatorBridge-->apostadt" -string de.apokalypsestadt.app || true
           xcrun simctl location $U set 51.69915,9.87107
           xcrun simctl privacy $U grant location de.apokalypsestadt.app; xcrun simctl privacy $U grant motion de.apokalypsestadt.app || true
           xcrun simctl launch --console-pty $U de.apokalypsestadt.app > app.log 2>&1 &
@@ -47,4 +48,4 @@ jobs:
           tail -60 app.log; zip -qr Simulator.zip b app.log
       - name: Bereitstellen
         env: { GH_TOKEN: '${{ github.token }}' }
-        run: gh release upload test Simulator.zip --clobber
+        run: gh release upload pruefung Simulator.zip --clobber

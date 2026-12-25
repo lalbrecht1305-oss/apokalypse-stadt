@@ -71,7 +71,7 @@ const Main = (() => {
   function start() {
     const canvas = document.getElementById('c');
     try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); }
-    catch (e) { document.getElementById('loading').innerHTML = '<b>Ups</b><span>Dein Browser kann kein WebGL (3D). Bitte die Datei mit Chrome oder Edge öffnen.</span>'; return; }
+    catch (e) { throw Error('Die 3D-Grafik startet gerade nicht. Schließ andere Apps oder starte das Handy neu.'); } // starten() versucht es von selbst nochmal
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false; renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12;
     G = load();
     const fresh = !G;
@@ -140,7 +140,7 @@ window.zurueck = () => {
 function starten() {
   try { Main.start(); try { sessionStorage.removeItem('apo-start'); } catch (e) { } }
   catch (e) {
-    console.error('Start', e && e.stack || e); let schon = false; try { schon = !!sessionStorage.getItem('apo-start'); sessionStorage.setItem('apo-start', '1'); } catch (x) { schon = true; }
+    console.error('Start', e && e.stack || e); let schon = false; try { const n = +sessionStorage.getItem('apo-start') || 0; schon = n >= 3; sessionStorage.setItem('apo-start', schon ? 0 : n + 1); } catch (x) { schon = true; }
     if (!schon) return setTimeout(() => location.reload(), 1500);
     const l = document.getElementById('loading'); if (!l) return; l.innerHTML = '<b>Der Start hat geklemmt</b><span>Deine Stadt ist sicher gespeichert.</span><button class="btn" id="lneu" style="max-width:260px">Nochmal versuchen</button><span style="font-size:12px;opacity:.7"></span>'; l.lastChild.textContent = String(e && e.message || e).slice(0, 160); document.getElementById('lneu').onclick = () => location.reload();
   }
