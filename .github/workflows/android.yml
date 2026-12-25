@@ -46,4 +46,7 @@ jobs:
           cp android/app/build/outputs/apk/debug/app-debug.apk Apokalypse-Stadt.apk; ls -la Apokalypse-Stadt.apk
           BT=$(ls -d $ANDROID_HOME/build-tools/* | tail -1); $BT/aapt dump badging Apokalypse-Stadt.apk | grep -E "package|sdkVersion|targetSdk|uses-permission|label" | head -40; $BT/apksigner verify --print-certs Apokalypse-Stadt.apk | head -3
           gh release view test >/dev/null 2>&1 || gh release create test --prerelease --title "Testversion" --notes "Private Testversion."
+          # Gleicher Schluessel wie die Vorgaengerin? Sonst laesst sich die neue Fassung nicht drueber installieren
+          mkdir alt && gh release download test -p Apokalypse-Stadt.apk -D alt || true
+          if [ -f alt/Apokalypse-Stadt.apk ]; then A=$($BT/apksigner verify --print-certs alt/Apokalypse-Stadt.apk | grep "SHA-256 digest" | head -1); N=$($BT/apksigner verify --print-certs Apokalypse-Stadt.apk | grep "SHA-256 digest" | head -1); VA=$($BT/aapt dump badging alt/Apokalypse-Stadt.apk | grep -o "versionCode='[0-9]*'"); VN=$($BT/aapt dump badging Apokalypse-Stadt.apk | grep -o "versionCode='[0-9]*'"); echo "ALT $VA $A"; echo "NEU $VN $N"; [ "$A" = "$N" ] && echo "UPDATE MOEGLICH" || { echo "ANDERER SCHLUESSEL"; exit 1; }; fi
           gh release upload test Apokalypse-Stadt.apk --clobber

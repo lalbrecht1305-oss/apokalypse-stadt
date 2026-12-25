@@ -11,6 +11,7 @@ So baut man das Spiel neu (für Claude):
    Neue Android-Datei: Zahl in src/app/BAU_ANDROID erhöhen   (.github/workflows/android.yml)
    Test im simulierten iPhone / Android: src/app/SIMULATOR bzw. src/app/EMULATOR erhöhen,
    danach liegen Simulator.zip / Emulator.zip mit Bildern und Mitschrift im Release "test".
+   Gründlicher Android-Test (Android 11, 13, 15, 16, mit Anruf, Neustart, Kamera): src/app/SPERRTEST erhöhen, Ergebnis in Android-<Version>.zip
 Reihenfolge der Skripte: reihenfolge.txt. Es gibt keine Module, alles liegt in einem gemeinsamen Skript.
 
 Dateien
@@ -20,7 +21,7 @@ Dateien
 - lauf.js        Live-Standort, Schritte, Autofahr-Schutz
 - ort.js         Wohnort wählen, Laufweite, alten Stand per Code übernehmen
 - geraet.js      Messwerte des Handys (nur in der echten App)
-- app/           bruecke.js (Verbindung zur Handy-Technik), java/Handyzeit.java (Android: Bildschirmzeit, Sperre),
+- app/           bruecke.js (Verbindung zur Handy-Technik), java/Handyzeit.java und Sperre.java (Android: Bildschirmzeit, Handysperre),
                  ios_anpassen.py, android_anpassen.py, selbstlauf.js (spielt im Simulator von selbst)
 - api.js         nachgestellte Teile (Mitspieler). Siehe Schnittstellen.md
 - icons.js, gfx.js, models.js, city.js   Symbole, Shader, 3D-Modelle, Stadt-Szene
