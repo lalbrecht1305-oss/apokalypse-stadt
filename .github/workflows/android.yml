@@ -38,7 +38,7 @@ jobs:
           python3 src/app/android_anpassen.py
           npx cap sync android
           grep -q 'Handyzeit' android/app/src/main/java/de/apokalypsestadt/app/MainActivity.java
-          cd android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon -q 2>&1 | tail -60
+          set -o pipefail; cd android; chmod +x gradlew; export GRADLE_OPTS="-Dorg.gradle.jvmargs=-Xmx4g"; B="./gradlew assembleDebug --no-daemon -q --stacktrace"; $B 2>&1 | tail -80 || $B 2>&1 | tail -80
           test -f app/build/outputs/apk/debug/app-debug.apk
       - name: Pruefen und bereitstellen
         env: { GH_TOKEN: '${{ github.token }}' }
