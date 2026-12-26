@@ -1,0 +1,44 @@
+// Version 6: Prüfstufen, Haupt-/Nebenaufgaben, Zielwechsel, Runde, Gebäude-Info, Foto-Prüfung, Mitteilungen stumm, Health-Nachtrag
+const K=require('./test_kern.js'),fs=require('fs');let bad=0;const ok=(n,v,x)=>{if(!v)bad++;console.log(v?'OK  ':'FEHLER',n,x===undefined?'':JSON.stringify(x))};
+(async()=>{const k=await K(),p=k.p,w=ms=>p.waitForTimeout(ms),ev=(f,a)=>p.evaluate(f,a),txt=()=>p.textContent('#modalbox'),shot=n=>process.env.BILDER?p.screenshot({path:process.env.BILDER+'/v6_'+n+'.png'}):0;
+await p.goto(k.url);await w(3500);await K.heim(p);await w(500);await p.click('#tskip');await w(600);while(await p.$('#modal.open #mclose')){await p.click('#mclose');await w(500)}
+await ev(()=>{G.tipps=Object.fromEntries(['funk','neubau','haus','verwildert','ziel','ausbau','schrott','wunsch','schutz','freunde','exped','schild','runde'].map(i=>[i,1]));G.echt.xmas=new Date().getFullYear()});
+// Aufgaben-Liste
+await ev(()=>UI.openBuilding('sportplatz'));await w(900);const l=await ev(()=>[...document.querySelectorAll('#sheet .grp')].map(e=>e.textContent));ok('Haupt- und Nebenaufgaben getrennt',/Haupt/.test(l[0]),l);await shot('liste');
+ok('Keine AUTO-Schilder mehr',await ev(()=>!/>AUTO</.test(document.getElementById('sheet').innerHTML)));
+await p.click('#binfo');await w(300);ok('Info zum Gebäude',/Hält ohne Aufgabe/.test(await txt()));await shot('info');await p.click('#mclose');
+ok('Info für alle 8 Gebäude',await ev(()=>BUILDINGS.every(b=>{UI.infoZeigen(b.id);const t=document.getElementById('modalbox').innerText;UI.closeModal();return t.includes(b.name)&&!/undefined|NaN/.test(t)})));
+// Stufen
+const s=await ev(()=>{const o={};for(const [id,m,a] of [['lernen',30,'timer'],['lernen',30,'auto'],['lernen',30,'ehrlich'],['seil',5,'timer'],['kniebeugen',0,'ehrlich'],['zimmer',0,'foto'],['zimmer',0,'ehrlich']])o[id+m+a]=[calcReward(T[id],m,a).total,artVon(T[id],a,m),punkteFuer(T[id],m,artVon(T[id],a,m))];return o});
+ok('Timer 75 %, ehrlich 50 %',Math.abs(s.lernen30timer[0]/s.lernen30auto[0]-.75)<.02&&Math.abs(s.lernen30ehrlich[0]/s.lernen30auto[0]-.5)<.02,s);ok('Timer halbe Punkte, ehrlich keine',Math.abs(s.lernen30timer[2]/s.lernen30auto[2]-.5)<.06&&s.lernen30ehrlich[2]===0);ok('Unter 10 Minuten ist ehrlich',s.seil5timer[1]==='ehrlich');
+// Rücken
+await ev(()=>{UI.openTask('ruecken')});let t=await txt();ok('Rücken: ehrlich, 3 Minuten, kein Regler',/EHRLICH/.test(t)&&/3 Minuten/.test(t)&&!await p.$('#sl'),t.slice(0,160));await shot('ruecken');await p.click('#cancel');
+// Workout ohne Health
+await ev(()=>UI.openTask('workout'));t=await txt();ok('Workout: Timer, Tipp zu Health',/TIMER/.test(t)&&/Health/.test(t),t.slice(0,300));await shot('workout');await p.click('#cancel');
+// Timer zählt als TIMER, zweiter Timer geht nicht
+await ev(()=>{Focus.start(T.lernen,15);Focus.start(T.lesen,10)});ok('Nur ein Timer',await ev(()=>G.timer.t==='lernen'));await ev(()=>{UI.closeModal();G.timer.start-=16*6e4;G.timer.end=Date.now()-1000;G.timer.weg=false;Focus.faellig()});await w(300);ok('Timer-Aufgabe erledigt',await ev(()=>{const d=G.today.done.find(d=>d.t==='lernen');return d&&d.pruef==='timer'}));await p.click('#mclose');await w(300);
+// Ehrlich zählt fürs Ziel nur einmal, Timer ohne Grenze
+ok('Ziel: Timer unbegrenzt, ehrlich einmal',await ev(()=>{const a=goalAreas({done:[{b:'a',pruef:'timer'},{b:'b',pruef:'timer'},{b:'c',pruef:'timer'}]}),b=goalAreas({done:[{b:'a',pruef:'ehrlich'},{b:'b',pruef:'ehrlich'},{b:'c',pruef:'timer'}]});return a.counted.length===3&&b.counted.length===2}));
+// Mitteilungen
+await ev(()=>UI.openTask('mitteilungen'));t=await txt();ok('Mitteilungen: ehrliche Anleitung',/Bitte nicht stören|Nicht stören/.test(t)&&/Ehrlich/.test(t),t.slice(0,220));await shot('stumm');await p.click('#stan');await w(700);ok('Stumm läuft nebenbei',await ev(()=>!!G.stumm&&!G.timer));await ev(()=>{G.stumm.bis=Date.now()-1});await w(1300);ok('Fragt nach 2 Stunden',/2 Stunden um/.test(await txt()));await p.click('#fja');await w(300);ok('Zählt als ehrlich',await ev(()=>G.today.done.find(d=>d.t==='mitteilungen').pruef==='ehrlich'&&!G.stumm));await p.click('#mclose');await w(300);
+// Health-Nachtrag
+const h=await ev(()=>{completeTask('workout',20,'timer');const d=G.today.done.find(d=>d.t==='workout'),a=G.res.stein,p0=d.pts;Geraet._setze({schritte:null,meter:null,stock:null,schlaf:null,screen:null,training:[{typ:'traditionalStrengthTraining',min:22,m:0}]});const x=Geraet.wert('workout'),r=aufwerten(d,x);return [d.pruef,G.res.stein-a,p0,d.pts,x&&x.wert,Geraet.wert('verein')]});ok('Health macht aus Timer Gemessen',h[0]==='auto'&&h[1]>0&&h[3]>h[2],h);ok('Trainingsminuten zählen nur einmal',h[5]&&h[5].wert===2,h[5]);await ev(()=>Geraet._setze(null));
+// Foto-Prüfung im Browser
+const pic=process.env.FOTOS;if(pic){const f=async(id,datei)=>{await ev(i=>{G.today.done=G.today.done.filter(d=>d.t!==i);UI.openTask(i)},id);await w(200);await p.setInputFiles('#foto',datei);await p.waitForSelector('#fok,#feh',{timeout:60000});const r=[await p.$('#fok')?'ja':'nein',(await p.textContent('#furteil')).slice(0,120)];return r};
+ const erster=n=>fs.readdirSync(pic+'/'+n).filter(x=>/jpg$/.test(x)).sort()[0];
+ let r=await f('hausaufgaben',pic+'/schreibtisch_leer/'+erster('schreibtisch_leer'));ok('Leerer Tisch ist keine Hausaufgabe',r[0]==='nein',r);await shot('foto_nein');await p.click('#feh');await w(300);ok('Trotzdem ehrlich abhaken',await ev(()=>G.today.done.find(d=>d.t==='hausaufgaben').pruef==='ehrlich'));await p.click('#mclose');await w(300);
+ r=await f('hausaufgaben',pic+'/schreibtisch_pc/'+erster('schreibtisch_pc'));ok('Schreibtisch mit PC auch nicht',r[0]==='nein',r);
+ r=await f('hausaufgaben',pic+'/heft/'+erster('heft'));ok('Beschriebenes Blatt passt',r[0]==='ja',r);await shot('foto_ja');await p.click('#fok');await w(300);ok('Foto zählt voll',await ev(()=>G.today.done.find(d=>d.t==='hausaufgaben').pruef==='foto'));await p.click('#mclose');await w(300);
+ r=await f('bad',pic+'/bad/'+erster('bad'));ok('Bad passt',r[0]==='ja',r);await ev(()=>UI.closeModal())}
+// Zielwechsel auf der Karte
+await ev(()=>{G.echt.wegtipp=true;UI.setView('map')});await w(6000);const z=await ev(()=>{const a=G.map.funk[0],b=G.map.fund.find(f=>!f.taken);G.gang=null;MapView.focusPoi(a.poi);MapView.go();G.gang.fuss=120;const vor=G.gang.name;MapView.focusPoi(b.poi);return [vor,G.gang.name,b.poi,G.gang.fuss,G.gang.kind]});ok('Neues Ziel antippen wechselt sofort',z[1]===z[2]&&z[0]!==z[1]&&z[3]===120&&z[4]==='fund',z);await w(900);await shot('ziel');ok('Karte zeigt neues Ziel',/auf dem Weg/.test(await p.textContent('#tgo')));await p.click('#tgo');await w(300);
+await ev(()=>{G.gang=null;MapView.deselect();UI.targetCard({kind:'basis',name:'x'})});await w(300);ok('Gebäude-Info auf der Karte',(await p.$$('#sheet [data-info]')).length===8);await shot('basis');await ev(()=>UI.closeSheet());
+// Runde: läuft weiter, wenn man unterwegs etwas einsammelt
+const ru=await ev(()=>{Alltag.Runde.los();Lauf.stop();Lauf._neu();G.lauf=null;const f=G.map.fund.find(f=>!f.taken),b=basis();let t=Date.now()-900000;const n=420,x0=f.x-400,z0=f.z;for(let i=0;i<=n;i++){const l=Geo.zuLL(x0+400*i/n*1.35,z0);Lauf.punkt({lat:l.lat,lon:l.lon,acc:7,t:t+=1500,schritte:i*3})}return [Alltag.Runde.min(),Math.round(G.runde.m)]});ok('Runde misst Minuten und Meter',ru[0]>=6&&ru[1]>400,ru);
+const ei=await ev(()=>{const f=G.map.fund.find(f=>!f.taken);const l=Geo.zuLL(f.x,f.z);Lauf.punkt({lat:l.lat,lon:l.lon,acc:7,t:Date.now(),schritte:5000});G.map.px=f.x;G.map.pz=f.z;G.lauf={m:600,roh:600};MapView.einsammeln();return [!!G.runde,G.runde&&G.runde.funde,document.getElementById('modalbox').innerText.slice(0,60)]});ok('Fundort unterwegs, Runde läuft weiter',ei[0]&&ei[1]>=1,ei);await p.click('#mclose');await w(400);
+await ev(()=>{G.runde.sek=1300;Alltag.Runde.zeigen()});await shot('runde');await p.click('#rfe');await w(300);ok('Runde zählt als gemessen',await ev(()=>{const d=G.today.done.find(d=>d.t==='spazieren');return d&&d.pruef==='auto'&&d.amount===20&&!G.runde}));await p.click('#mclose');await w(300);
+// Fundorte: nächster Tag bringt höchstens einen neuen
+const fu=await ev(()=>{G.map.fund.forEach(f=>collectFund(f.id));const a=G.map.fund.filter(f=>!f.taken).length,z=[];for(let i=0;i<8;i++){advanceDay();z.push(G.map.fund.filter(f=>!f.taken).length)}return [a,z]});ok('Fundorte kommen langsam nach, höchstens 5',fu[0]===0&&fu[1][0]===1&&fu[1][1]===2&&Math.max(...fu[1])<=5,fu);
+// Zwei Ziele nebeneinander
+ok('Zweites Ziel nebenan braucht wenig Weg',await ev(()=>{const a=G.map.orte[0];G.map.letzt={x:a.x,z:a.z,t:Date.now(),tag:G.day};return [MapView.noetig({x:a.x+60,z:a.z}),MapView.noetig({x:a.x+2000,z:a.z})]}).then(x=>x[0]===30&&x[1]===250));
+ok('Keine Fehler',!p.fehler.length,p.fehler);console.log(bad?bad+' FEHLER':'ALLES OK');await k.ende();process.exit(bad?1:0)})().catch(e=>{console.log('ABBRUCH',e.message.slice(0,700));process.exit(1)});

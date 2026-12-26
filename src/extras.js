@@ -31,7 +31,7 @@ const Sound = (() => {
 const Focus = (() => {
   let offen = false, letzter = Date.now(), wach = null; const $ = id => document.getElementById(id);
   const fmtT = s => { s = Math.max(0, Math.ceil(s)); return (s >= 3600 ? Math.floor(s / 3600) + ':' : '') + String(Math.floor(s / 60) % 60).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
-  const left = () => (G.timer.end - Date.now()) / 1000, jetzt = () => Math.floor((Date.now() - G.timer.start) / 6e4);
+  const left = () => (G.timer.end - Date.now()) / 1000, jetzt = () => Math.floor((Date.now() - G.timer.start - (G.timer.pause || 0)) / 6e4);
   function start(t, mins) {
     if (G.timer) return UI.toast('Es läuft schon ein Timer.'); G.timer = { t: t.id, menge: mins, start: Date.now(), end: Date.now() + mins * 6e4, weg: false }; letzter = Date.now(); save(); Sound.play('up'); zeigen(); wachhalten(); Geraet.melde(1, 'Zeit ist um!', t.name + ' geschafft. Hol dir deine Belohnung ab.', G.timer.end);
   }
@@ -65,12 +65,12 @@ const Focus = (() => {
   function zeigen() {
     const q = G.timer; if (!q) return; const t = T[q.t], ges = (q.end - q.start) / 1000; offen = true;
     UI.modal('<h2>' + t.name + '</h2><p class="sub">Timer über ' + Math.round(ges / 60) + ' Minuten</p><div class="big" id="ftime" style="font-size:84px;margin:22px 0 12px"></div><div class="meter" style="height:12px"><i id="fbar" style="background:var(--bl)"></i></div>' +
-      '<p class="t" style="margin-top:12px">' + (G.timer.sperre ? 'Ablenker sind zu. Anrufe, WhatsApp und alles Wichtige gehen weiter.' : Alltag.an() ? 'Du kannst das Handy sperren und weglegen, der Timer läuft weiter. ' + (Geraet.app ? 'Am Ende bekommst du eine Mitteilung.' : 'Klingeln kann er nur, solange das Spiel offen ist.') : 'Läuft wirklich. Zum Ausprobieren kannst du die Zeit überspringen.') + '</p>' +
+      '<p class="t" style="margin-top:12px">' + (G.timer.sperre ? 'Ablenker sind zu. Anrufe, WhatsApp und alles Wichtige gehen weiter.' : Alltag.an() ? 'Du kannst das Handy sperren und weglegen, der Timer läuft weiter. ' + (Geraet.handy && !t.offen ? 'In anderen Apps pausiert er. ' : '') + (Geraet.app ? 'Am Ende bekommst du eine Mitteilung.' : 'Klingeln kann er nur, solange das Spiel offen ist.') : 'Läuft wirklich. Zum Ausprobieren kannst du die Zeit überspringen.') + '</p>' +
       '<button class="btn sec2" id="mclose">Weiterlaufen lassen</button>' + (Alltag.an() ? '' : '<button class="btn sec2" id="fskip">Test: Zeit überspringen</button>') + '<button class="btn red" id="fstop">Aufhören</button>');
     $('mclose').onclick = () => { offen = false; UI.closeModal(); Alltag.chips(); }; if ($('fskip')) $('fskip').onclick = () => { G.timer.end = Date.now(); tick(); };
     $('fstop').onclick = () => mitCode(beenden); anzeige();
   }
-  function beenden() { const id = G.timer.t, m = frueh(); schluss(); save(); Alltag.chips(); if (m) return UI.finishTaskPublic(id, m); UI.closeModal(); Sound.play('fail'); UI.toast('Timer beendet, zu kurz für eine Belohnung.'); }
+  function beenden() { const id = G.timer.t, m = frueh(); schluss(); save(); Alltag.chips(); if (m) return UI.finishTaskPublic(id, m, 'timer'); UI.closeModal(); Sound.play('fail'); UI.toast('Timer beendet, zu kurz für eine Belohnung.'); }
   // Früher aufgehört: Zählt, was schon geschafft ist, wenn die Mindestzeit erreicht ist
   function frueh() { const t = T[G.timer.t], m = Math.min(jetzt(), G.timer.menge); return t.typ === 'mess' && m >= t.min ? Math.floor(m / t.step) * t.step : 0; }
   function anzeige() { if (!offen || !$('ftime') || !G.timer) return; const q = G.timer, l = left(); $('ftime').textContent = fmtT(l); $('fbar').style.width = Math.min(100, (1 - l * 1000 / (q.end - q.start)) * 100) + '%'; const m = frueh(), txt = m ? 'Aufhören, ' + m + ' Min. zählen' : 'Aufhören'; if ($('fstop').textContent !== txt) $('fstop').textContent = txt; }
@@ -80,12 +80,17 @@ const Focus = (() => {
   }
   // Abgelaufener Timer? Dann Belohnung oder ehrliche Nachfrage. Gibt true zurück, wenn etwas zu klären war.
   function faellig() {
-    if (!G.timer || left() > 0) return false; const q = G.timer, t = T[q.t], fertig = () => { schluss(); save(); Alltag.chips(); UI.finishTaskPublic(q.t, t.typ === 'fest' ? 0 : q.menge); };
+    if (!G.timer || left() > 0 || fremd.laeuft) return false; const q = G.timer, t = T[q.t], art = !t || t.pruef === 'ehrlich' ? 'ehrlich' : q.sperre ? 'auto' : 'timer', fertig = () => { schluss(); save(); Alltag.chips(); UI.finishTaskPublic(q.t, t.typ === 'fest' ? 0 : q.menge, art); };
     if (!t) { schluss(); save(); return false; } if (!q.weg) { fertig(); return true; } offen = false; Sound.play('day');
     UI.modal(UI.hero(icon('uhr'), 'blue') + '<h2>Zeit ist um!</h2><p class="t">' + t.name + ', ' + Math.round((q.end - q.start) / 6e4) + ' Minuten. Hat es geklappt?</p><button class="btn" id="fja">' + icon('haken') + 'Ja, hab ich</button><button class="btn sec2" id="fnein">Nein, diesmal nicht</button>');
     $('fja').onclick = fertig; $('fnein').onclick = () => { schluss(); save(); UI.closeModal(); Alltag.chips(); UI.toast('Ehrlich, stark. Nächstes Mal.'); }; return true;
   }
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && G && G.timer) { wachhalten(); tick(); } });
+  // Android sieht, ob man währenddessen in anderen Apps war. Bei Aufgaben wie Lernen oder Lesen pausiert der Timer so lange. Handy sperren ist immer ok.
+  const fremd = { laeuft: false, async pruefen() {
+    const q = G && G.timer; if (!q || (T[q.t] || {}).offen || !Alltag.an() || !Geraet.handy || !Geraet.handy.fremd || fremd.laeuft) return; fremd.laeuft = true; setTimeout(() => { fremd.laeuft = false; }, 3000);
+    try { const jetztT = Date.now(), f = await Geraet.handy.fremd({ von: q.geprueft || q.start, bis: Math.min(jetztT, q.end) }); if (G.timer === q && f.erlaubt) { q.geprueft = jetztT; if (f.ms > 15000) { q.end += f.ms; q.pause = (q.pause || 0) + f.ms; Geraet.melde(1, 'Zeit ist um!', T[q.t].name + ' geschafft. Hol dir deine Belohnung ab.', q.end); UI.toast('Du warst ' + (f.ms < 9e4 ? 'kurz' : Math.round(f.ms / 6e4) + ' Minuten') + ' in anderen Apps. So lange hat der Timer pausiert.'); } save(); } } catch (e) { } fremd.laeuft = false; tick();
+  } };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && G && G.timer) { wachhalten(); fremd.pruefen(); tick(); } });
   return { start, sperre, zeigen, tick, faellig, rest: () => G && G.timer && !Tutorial.active ? fmtT(left()) : '', neuGeladen() { if (G.timer) G.timer.weg = true; }, get running() { return !!(G && G.timer); } };
 })();
 

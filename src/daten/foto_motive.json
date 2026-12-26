@@ -1,0 +1,160 @@
+{
+ "heft": [
+  "a photo of a page with handwriting",
+  "math formulas written by hand on paper",
+  "handwritten notes in a notebook",
+  "a school exercise book with handwritten homework",
+  "a worksheet filled out with a pen"
+ ],
+ "karten": [
+  "handwritten index cards",
+  "a stack of flashcards for studying"
+ ],
+ "planer": [
+  "a handwritten weekly planner",
+  "a calendar with entries",
+  "a handwritten to-do list"
+ ],
+ "buch": [
+  "a photo of books",
+  "an open printed book"
+ ],
+ "tischleer": [
+  "an empty desk",
+  "an empty table top",
+  "a clean desk with nothing on it"
+ ],
+ "pc": [
+  "a desk with a computer monitor and keyboard",
+  "a laptop on a desk"
+ ],
+ "zimmer": [
+  "a tidy bedroom",
+  "a clean living room",
+  "a neat and tidy room"
+ ],
+ "chaos": [
+  "a messy room with clothes on the floor",
+  "a cluttered messy room"
+ ],
+ "bett": [
+  "a made bed with a blanket and pillows",
+  "a bed"
+ ],
+ "waesche": [
+  "laundry hanging on a drying rack",
+  "a laundry basket full of clothes",
+  "a washing machine",
+  "a pile of clothes",
+  "clothes hanging on a clothesline"
+ ],
+ "kueche": [
+  "a kitchen counter with a sink",
+  "clean dishes in a dish rack",
+  "an open dishwasher with dishes",
+  "a kitchen"
+ ],
+ "kochen": [
+  "chopping vegetables on a cutting board",
+  "a person cooking in a kitchen",
+  "a kitchen knife",
+  "a pan with food on a stove",
+  "a pot cooking on a stove"
+ ],
+ "boden": [
+  "a clean floor in a room",
+  "a vacuum cleaner",
+  "a broom",
+  "a wooden floor"
+ ],
+ "einkauf": [
+  "a shopping bag full of groceries",
+  "groceries on a table",
+  "a shopping basket with food",
+  "food packages from a supermarket"
+ ],
+ "bad": [
+  "a bathroom",
+  "a bathroom sink with a mirror",
+  "a shower or bathtub"
+ ],
+ "essen": [
+  "a plate of home cooked food",
+  "a bowl of soup or pasta",
+  "a meal on a plate"
+ ],
+ "gemuese": [
+  "vegetables on a plate",
+  "a salad",
+  "cooked broccoli and carrots"
+ ],
+ "obst": [
+  "a piece of fruit",
+  "a bowl of fruit",
+  "a banana",
+  "an apple",
+  "sliced fruit"
+ ],
+ "dose": [
+  "a lunch box with a sandwich",
+  "an open lunch box with food"
+ ],
+ "pflanze": [
+  "a potted plant",
+  "a houseplant on a window sill",
+  "watering plants"
+ ],
+ "werkzeug": [
+  "a screwdriver",
+  "a hammer",
+  "tools on a workbench",
+  "repairing a broken device with tools",
+  "a disassembled electronic device"
+ ],
+ "bauwerk": [
+  "a lego model",
+  "a handmade paper craft",
+  "a model made of building blocks"
+ ],
+ "rad": [
+  "a parked bicycle",
+  "a parked motorcycle"
+ ],
+ "tisch": [
+  "a dining table set with plates and food",
+  "people eating together at a table"
+ ],
+ "spiel": [
+  "a board game on a table",
+  "playing cards on a table",
+  "a jigsaw puzzle",
+  "people playing a board game"
+ ],
+ "person": [
+  "a portrait of a person",
+  "a selfie",
+  "people standing outside"
+ ],
+ "tier": [
+  "a photo of a cat",
+  "a photo of a dog",
+  "an animal"
+ ],
+ "draussen": [
+  "a street with cars",
+  "a train or a bus",
+  "a landscape outdoors",
+  "a beach"
+ ],
+ "bildschirm": [
+  "a television screen",
+  "a smartphone screen",
+  "a screenshot"
+ ],
+ "nichts": [
+  "a blurry dark photo",
+  "a blank wall",
+  "a ceiling",
+  "a close-up of a texture"
+ ]
+}

@@ -10,11 +10,13 @@ const Alltag = (() => {
   const zuFrueh = id => an() && AB[id] && new Date().getHours() < AB[id] ? AB[id] : 0;
   const FRUEH = ['morgenfrei', 'fruehstueck', 'bett', 'brotdose'];
   // Feste Aufgaben, die man mit einem echten Timer machen kann (Minuten)
-  const TIMER_FEST = { andererraum: 60, frischluft: 10, mitteilungen: 120 };
-  const timerMin = t => t.typ === 'mess' && t.unit === 'Min.' && t.id !== 'verein' ? t.min : TIMER_FEST[t.id] || 0;
+  const TIMER_FEST = { andererraum: 60, frischluft: 10, morgenfrei: 30 };
+  const timerMin = t => t.typ === 'mess' && t.unit === 'Min.' ? t.min : TIMER_FEST[t.id] || t.hilf || 0;
+  // Diese Aufgaben kann Health messen, wenn es verbunden ist
+  const HEALTH = ['laufen', 'rad', 'schritte', 'treppe', 'workout', 'seil', 'verein', 'dehnen', 'schlaf', 'vor23'];
 
   function starten(neu) {
-    G.echt = { an: true, datum: heute(), seit: heute() }; G.gang = null; G.timer = null;
+    G.echt = { an: true, datum: heute(), seit: heute() }; G.gang = null; G.timer = null; G.runde = null; G.stumm = null;
     if (neu) { G.today = freshToday(); rollWish(); }
     save(); UI.refreshAll();
     UI.modal(UI.hero(icon('sonne'), 'gold') + '<h2>Ab jetzt zählt es in echt</h2><p class="t">Ein neuer Tag beginnt von selbst um Mitternacht. Fang klein an, eine leichte Aufgabe reicht für den Start.</p>' + (Geraet.app ? '<button class="btn sec2" id="stsch">' + icon('schritte') + 'Schritte vom Handy zählen lassen</button>' : '') + '<button class="btn" id="mclose">Zeig mir, was heute ansteht</button>');
@@ -41,7 +43,7 @@ const Alltag = (() => {
       G.echt.datum = h; save(); UI.refreshAll(); UI.showDaySummary(kurz(ev, k), k); return;
     }
     if (n < 0) { G.echt.datum = h; save(); } // Uhr wurde zurückgestellt
-    geschenk();
+    geschenk(); Geraet.nachtrag();
   }
   // Nach mehreren Tagen Pause: gleiche Meldungen zusammenfassen
   function kurz(ev, k) { if (k < 2) return ev; const o = new Map(); ev.forEach(e => { if (/^Wetter heute|^Tagesziel verpasst|^Neue Woche/.test(e.t)) return; const key = e.t.replace(/ \(jetzt Stufe \d\)/, ''); o.delete(key); o.set(key, e); }); return [{ k: 'bad', t: k + ' Tage ohne dich. Deine Serie startet neu.' }].concat([...o.values()].slice(-7)); }
@@ -58,11 +60,11 @@ const Alltag = (() => {
     const w = openWish(), g = goalAreas(), h = new Date().getHours(); let ehr = g.honest.length;
     const l = BUILDINGS.filter(b => G.b[b.id].built && !G.today.buildings.includes(b.id)).map(b => {
       const st = G.b[b.id], left = graceDays(b.id) - daysSince(b.id), wild = st.status === 'verwildert';
-      const ts = offers(b.id).filter(t => !taskDoneToday(t.id) && !zuFrueh(t.id) && !(t.pruef === 'ehrlich' && G.today.ehrlich >= MAX_EHRLICH)).map(t => ({ t, p: (t.leicht ? 2 : 0) + (t.pruef !== 'ehrlich' ? 1.5 : 0) - (t.draussen && h > 19 ? 2 : 0) - (FRUEH.includes(t.id) && h > 11 ? 9 : 0) })).sort((x, y) => y.p - x.p);
+      const ts = offers(b.id).filter(t => !taskDoneToday(t.id) && !zuFrueh(t.id) && !(stufeJetzt(t) === 'ehrlich' && G.today.ehrlich >= MAX_EHRLICH)).map(t => ({ t, e: stufeJetzt(t) === 'ehrlich', p: (t.leicht ? 2 : 0) + (stufeJetzt(t) !== 'ehrlich' ? 1.5 : 0) - (t.draussen && h > 19 ? 2 : 0) - (FRUEH.includes(t.id) && h > 11 ? 9 : 0) })).sort((x, y) => y.p - x.p);
       return ts.length && { b, ts, p: (wild ? 8 : left <= 0 ? st.puffer ? 8 : 5 : left === 1 ? 1 : 0) + (w && w.b === b.id ? 3 : 0), grund: wild ? st.level > 1 ? 'rettet die Stufe' : 'holt das Gebäude zurück' : left <= 0 && st.puffer ? 'sonst verwildert es morgen' : w && w.b === b.id ? 'Wunsch von ' + S[w.sid].name : left <= 0 ? 'heute dran' : '' };
     }).filter(Boolean).sort((x, y) => y.p + y.ts[0].p - x.p - x.ts[0].p), aus = [];
     // Fürs Tagesziel zählt nur eine Ehrlich-Aufgabe: also höchstens eine vorschlagen, sonst reicht die Liste nicht fürs Ziel
-    l.forEach(x => { if (aus.length > 2) return; const c = ehr ? x.ts.find(q => q.t.pruef !== 'ehrlich') : x.ts[0]; if (!c) return; if (c.t.pruef === 'ehrlich') ehr++; aus.push({ b: x.b, t: c.t, grund: x.grund }); });
+    l.forEach(x => { if (aus.length > 2) return; const c = ehr ? x.ts.find(q => !q.e) : x.ts[0]; if (!c) return; if (c.e) ehr++; aus.push({ b: x.b, t: c.t, grund: x.grund }); });
     if (G.today.goalPaid) l.forEach(x => { if (aus.length < 3 && !aus.some(a => a.b === x.b)) aus.push({ b: x.b, t: x.ts[0].t, grund: x.grund }); });
     return aus;
   }
@@ -84,30 +86,84 @@ const Alltag = (() => {
   function albumHtml() { const a = Fotos.alle(); return a.length ? '<div class="card"><h3>Deine Beweise <span class="pill">' + a.length + '</span></h3><div class="album">' + a.slice().reverse().map(f => '<figure><img alt="" src="' + f.img + '"><figcaption>Tag ' + (+f.d || 0) + '<br>' + ((T[f.t] || {}).name || '') + '</figcaption></figure>').join('') + '</div><p class="sub" style="margin-top:6px">Nur auf diesem Gerät gespeichert, die letzten 40.</p></div>' : ''; }
 
   // ----- Aufgabe in echt erledigen (Knöpfe im Aufgaben-Fenster) -----
+  const klein = x => '<p class="sub" style="margin-top:10px">' + x + '</p>', proz = a => Math.round(STUFE[a].f * 100) + ' %';
+  // Empfehlung, kein Muss: Health macht aus Timer und Ehrlich ein Gemessen
+  function healthTipp(t) {
+    if (!HEALTH.includes(t.id) || Geraet.health) return ''; if (!Geraet.app) return klein('Tipp: In der Handy-App kann ' + (/iPhone|iPad/.test(navigator.userAgent) ? 'Apple Health' : 'Samsung Health oder Google Fit') + ' das messen. Dann gibt es die volle Belohnung.');
+    if (Geraet.healthNein) return ''; return '<button class="task tipph" id="htipp">' + icon('herz') + '<span class="n">Tipp: Verbinde ' + Geraet.healthName + '<small>Dann wird das von selbst geprüft und bringt die volle Belohnung.</small></span></button>';
+  }
   function aufgabe(t, head, holMenge) {
-    const mins = timerMin(t), fr = zuFrueh(t.id), g = Geraet.wert(t.id), iosHandy = t.b === 'stadtmauer' && !mins && /iPhone|iPad/.test(navigator.userAgent); let b = '';
-    if (t.typ === 'screen' && Geraet.handy && !g && !fr) return { html: '<button class="btn" id="hzeit">' + icon('uhr') + 'Bildschirmzeit freigeben</button><p class="sub" style="margin-top:10px">Tipp in der Liste auf „Apo-Stadt“ und erlaub den Zugriff. Danach liest die App die Zeit selbst.</p><button class="btn sec2" id="hand">Lieber selbst eintragen</button>', bind() { $('hzeit').onclick = () => Geraet.handy.erlauben(); $('hand').onclick = () => UI.finishTaskPublic(t.id, holMenge(), 'selbst'); } };
+    const mins = timerMin(t), fr = zuFrueh(t.id), g = Geraet.wert(t.id), ios = /iPhone|iPad/.test(navigator.userAgent), fertig = art => UI.finishTaskPublic(t.id, holMenge(), art), eintragen = '<button class="btn sec2" id="hand">' + icon('haken') + 'Schon gemacht, eintragen</button>'; let b = '';
+    if (t.id === 'mitteilungen') return Stumm.aufgabe(t);
+    if (t.typ === 'screen' && Geraet.handy && !g && !fr) return { html: '<button class="btn" id="hzeit">' + icon('uhr') + 'Bildschirmzeit freigeben</button>' + klein('Tipp in der Liste auf „Apo-Stadt“ und erlaub den Zugriff. Danach liest die App die Zeit selbst.') + '<button class="btn sec2" id="hand">Lieber selbst eintragen</button>', bind() { $('hzeit').onclick = () => Geraet.handy.erlauben(); $('hand').onclick = () => fertig('ehrlich'); } };
     if (fr) return { html: UI.ev('warn', 'Geht erst ab ' + fr + ' Uhr, vorher steht dein Ergebnis noch nicht fest.', 'uhr'), bind() { } };
-    if (g) { const gut = g.min ? g.wert >= g.min : g.max ? g.wert < g.max : t.typ === 'mess' ? g.wert >= t.min : true, fehlt = t.typ === 'mess' && !gut ? 'Noch ' + UI.fmt(t.min - g.wert) + ' ' + t.unit + ' bis zur Belohnung.' : g.min && !gut ? 'Das reicht noch nicht ganz.' : g.max && !gut ? 'Heute war es zu oft.' : ''; return { html: UI.ev(gut ? 'good' : 'info', 'Gemessen: ' + g.text + (fehlt ? '. ' + fehlt : ''), 'schritte') + '<button class="btn" id="hand" ' + (gut ? '' : 'disabled') + '>' + icon('haken') + 'Abholen</button>' + (t.typ === 'mess' && gut ? '<p class="sub" style="margin-top:10px">Geht einmal am Tag. Willst du noch mehr laufen, hol es später ab.</p>' : ''), bind() { if ($('hand')) $('hand').onclick = () => UI.finishTaskPublic(t.id, holMenge()); } }; }
-    if (t.pruef === 'foto') b = '<label class="btn" id="fotol">' + icon('kamera') + 'Foto machen<input type="file" id="foto" accept="image/*" capture="environment"></label><p class="sub" style="margin-top:10px">Zeig: ' + t.foto + '. Noch prüft keine KI, das Foto ist dein eigener Beweis.</p>';
-    else if (mins) b = '<button class="btn" id="tstart">' + icon('uhr') + 'Timer starten</button>' + (Geraet.handy && t.b === 'stadtmauer' ? '<button class="btn sec2" id="tsperr">' + icon('schloss') + 'Mit Handysperre starten</button>' : '') + '<button class="btn sec2" id="hand">' + icon('haken') + 'Schon gemacht, eintragen</button>';
-    else b = '<button class="btn" id="hand">' + icon('haken') + (t.typ === 'fest' ? 'Hab ich gemacht' : 'Eintragen') + '</button><p class="sub" style="margin-top:10px">' + (iosHandy ? 'Trag es ehrlich selbst ein, zu finden unter Einstellungen, Bildschirmzeit. Automatisch geht das auf dem iPhone wegen Apples Regeln noch nicht.' : t.typ === 'screen' ? 'Schau in den Einstellungen unter Bildschirmzeit oder Digitales Wohlbefinden.' : /Schritt|Health|Training/.test(t.via || '') ? 'Schau in deiner Health- oder Fitness-App nach.' : 'Trag ehrlich ein, was stimmt. Zählt fürs Tagesziel, bringt aber keine Ranglisten-Punkte.') + '</p>';
+    if (g) { const gut = g.min ? g.wert >= g.min : g.max !== undefined ? g.wert < g.max : t.typ === 'mess' ? g.wert >= t.min : true, fehlt = t.typ === 'mess' && !gut ? 'Noch ' + UI.fmt(t.min - g.wert) + ' ' + t.unit + ' bis zur Belohnung.' : g.min && !gut ? 'Das reicht noch nicht ganz.' : g.max !== undefined && !gut ? 'Heute war es zu viel.' : ''; return { html: UI.ev(gut ? 'good' : 'info', 'Gemessen: ' + g.text + (fehlt ? '. ' + fehlt : ''), 'schritte') + '<button class="btn" id="hand" ' + (gut ? '' : 'disabled') + '>' + icon('haken') + 'Abholen</button>' + (t.typ === 'mess' && gut ? klein('Geht einmal am Tag. Willst du noch mehr machen, hol es später ab.') : ''), bind() { if ($('hand')) $('hand').onclick = () => fertig('auto'); } }; }
+    if (t.id === 'spazieren' && Lauf.zustand !== 'gesperrt') b = (G.runde ? '<button class="btn" id="rwei">' + icon('karte') + 'Runde läuft, zur Karte</button>' : '<button class="btn" id="rund">' + icon('schritte') + 'Runde auf der Karte starten</button>') + klein('Dein Standort misst mit. Unterwegs kannst du Fundorte und Funksprüche einsammeln.') + (G.runde ? '' : '<button class="btn sec2" id="tstart">' + icon('uhr') + 'Lieber nur mit Timer</button>') + eintragen;
+    else if (t.pruef === 'foto') b = '<label class="btn" id="fotol">' + icon('kamera') + 'Foto machen<input type="file" id="foto" accept="image/*" capture="environment"></label>' + klein('Zeig: ' + t.foto + '. ' + FotoKI.hinweis()) + '<button class="btn sec2" id="hand">Ohne Foto abhaken, ' + proz('ehrlich') + ' Belohnung</button>';
+    else if (t.pruef === 'ehrlich') b = (t.text ? '<p class="t">' + t.text + '</p>' : '') + (t.hilf ? '<button class="btn" id="tstart">' + icon('uhr') + t.hilf + ' Minuten mitlaufen lassen</button>' : '') + '<button class="btn ' + (t.hilf ? 'sec2' : '') + '" id="hand">' + icon('haken') + 'Hab ich gemacht</button>';
+    else if (mins) b = healthTipp(t) + '<button class="btn" id="tstart">' + icon('uhr') + 'Timer starten</button>' + (Geraet.handy && t.b === 'stadtmauer' ? '<button class="btn sec2" id="tsperr">' + icon('schloss') + 'Mit Handysperre, volle Belohnung</button>' : '') + eintragen + klein((t.tm && Geraet.health ? 'Findet ' + Geraet.healthName + ' danach dein Training, bekommst du den Rest der Belohnung dazu. ' : '') + 'Mit Timer gibt es ' + proz('timer') + ', eingetragen ' + proz('ehrlich') + ' der Belohnung.');
+    else b = healthTipp(t) + '<button class="btn" id="hand">' + icon('haken') + (t.typ === 'fest' ? 'Hab ich gemacht' : 'Eintragen') + '</button>' + klein((t.b === 'stadtmauer' ? ios ? 'Steht unter Einstellungen, Bildschirmzeit. Apple lässt Apps das nicht selbst lesen. ' : 'Schau in den Einstellungen unter Digitales Wohlbefinden. ' : '') + 'Nicht gemessen, zählt darum als Ehrlich: ' + proz('ehrlich') + ' Belohnung.');
     return { html: b, bind() {
-      if ($('tstart')) $('tstart').onclick = () => Focus.start(t, t.typ === 'fest' ? mins : Math.max(t.min, holMenge()));
-      if ($('tsperr')) $('tsperr').onclick = () => Focus.sperre(t, t.typ === 'fest' ? mins : Math.max(t.min, holMenge()));
-      if ($('hand')) $('hand').onclick = () => UI.finishTaskPublic(t.id, holMenge(), t.pruef === 'auto' ? 'selbst' : undefined);
-      if ($('foto')) $('foto').onchange = e => { const f = e.target.files && e.target.files[0]; if (!f) return; Fotos.lade(f).then(r => {
-        UI.modal(head + '<div class="camera echt"><img alt="Dein Foto" src="' + r.gross + '"></div><button class="btn" id="fok">' + icon('haken') + 'Passt, zählt</button><button class="btn sec2" id="cancel">Nochmal</button>');
-        $('fok').onclick = () => { Fotos.dazu({ d: G.day, t: t.id, img: r.klein }); UI.finishTaskPublic(t.id, holMenge()); }; $('cancel').onclick = () => UI.openTask(t.id);
-      }, () => UI.toast('Das Bild ließ sich nicht öffnen. Versuch es nochmal.')); };
+      const min = () => t.typ === 'fest' ? mins : Math.max(t.min, holMenge());
+      if ($('tstart')) $('tstart').onclick = () => Focus.start(t, min()); if ($('tsperr')) $('tsperr').onclick = () => Focus.sperre(t, min());
+      if ($('hand')) $('hand').onclick = () => fertig('ehrlich'); if ($('htipp')) $('htipp').onclick = () => UI.healthAn(() => UI.openTask(t.id));
+      if ($('rund')) $('rund').onclick = () => Runde.los(); if ($('rwei')) $('rwei').onclick = () => { UI.closeModal(); UI.setView('map'); };
+      if ($('foto')) $('foto').onchange = e => { const f = e.target.files && e.target.files[0]; if (!f) return; Fotos.lade(f).then(r => fotoZeigen(t, head, r, holMenge), () => UI.toast('Das Bild ließ sich nicht öffnen. Versuch es nochmal.')); };
     } };
   }
+  // Foto prüfen (auf dem Handy). Passt es nicht oder geht die Prüfung nicht, bleibt der ehrliche Weg mit weniger Belohnung.
+  function fotoZeigen(t, head, r, holMenge) {
+    UI.modal(head + '<div class="camera echt"><img alt="Dein Foto" src="' + r.gross + '"><div class="scan"></div></div><div id="furteil">' + klein(FotoKI.bereit ? 'Ich schau mir dein Foto an …' : 'Ich lade die Foto-Prüfung, einmalig etwa ' + FotoKI.MB + ' MB …') + '</div><button class="btn sec2" id="cancel">Neues Foto</button>'); $('cancel').onclick = () => UI.openTask(t.id);
+    const box = $('furteil'), ehrlich = '<button class="btn sec2" id="feh">Trotzdem abhaken, ' + proz('ehrlich') + ' Belohnung</button>', nimm = art => { Fotos.dazu({ d: G.day, t: t.id, img: r.klein }); UI.finishTaskPublic(t.id, holMenge(), art); };
+    FotoKI.pruefe(t.id, r.gross).then(u => {
+      if (!box.isConnected) return; const scan = document.querySelector('#modalbox .scan'); if (scan) scan.remove();
+      if (u.ok) { box.innerHTML = UI.ev('good', 'Passt! Ich erkenne: ' + UI.esc(u.sieht) + '.') + '<button class="btn" id="fok">' + icon('haken') + 'Abholen</button>'; $('fok').onclick = () => nimm('foto'); }
+      else { box.innerHTML = UI.ev('warn', u.fehler ? 'Die Foto-Prüfung geht gerade nicht' + (navigator.onLine === false ? ', dafür brauchst du einmal Internet' : '') + '.' : 'Das sieht für mich eher aus wie: ' + UI.esc(u.sieht) + '. Zeig mir bitte: ' + UI.esc(t.foto) + '.', 'kamera') + ehrlich; $('feh').onclick = () => nimm('ehrlich'); }
+    });
+  }
+
+  // ----- Mitteilungen stumm: Android schaltet wirklich stumm, auf dem iPhone und im Browser macht man es selbst -----
+  const Stumm = {
+    min: 120, rest: () => G.stumm ? Math.max(0, Math.ceil((G.stumm.bis - Date.now()) / 6e4)) : 0,
+    aufgabe(t) {
+      const H = Geraet.handy, ios = /iPhone|iPad/.test(navigator.userAgent), lohn = calcReward(t, 0, 'ehrlich');
+      if (G.stumm) return { html: UI.ev('info', 'Läuft, noch ' + UI.plural(Stumm.rest(), 'Minute', 'Minuten') + '.', 'uhr') + '<button class="btn red" id="stab">Vorher aufhören</button>', bind() { $('stab').onclick = () => { Stumm.ende(); UI.closeModal(); UI.toast('Mitteilungen sind wieder an.'); }; } };
+      if (H && H.stumm) return { html: '<button class="btn" id="stan">' + icon('tonaus') + '2 Stunden stummschalten</button>' + klein('Anrufe und Wecker kommen weiter durch. Danach geht alles von selbst wieder an.'), bind() { $('stan').onclick = async () => { try { const i = await H.stummInfo(); if (!i.erlaubt) { UI.modal('<h2>Einmal erlauben</h2><p class="t">Damit ich deine Mitteilungen stummschalten darf, tipp in der Liste auf „Apo-Stadt“ und schalte „Bitte nicht stören“ frei. Komm danach zurück und starte nochmal.</p><button class="btn" id="ste">Zur Einstellung</button><button class="btn sec2" id="cancel">Später</button>'); $('cancel').onclick = UI.closeModal; $('ste').onclick = () => { H.stummErlauben(); UI.closeModal(); }; return; } await H.stumm({ minuten: Stumm.min }); Stumm.start(true); } catch (e) { UI.toast('Das ging auf diesem Handy nicht.'); } }; } };
+      return { html: '<p class="t">' + (ios ? 'Apple erlaubt keiner App, deine Mitteilungen auszuschalten. Das geht aber mit zwei Tipps:</p><ol class="t schritte"><li>Kontrollzentrum öffnen (von oben rechts wischen)</li><li>„Fokus“ antippen, dann „Nicht stören“</li></ol>' : 'Der Browser darf das nicht selbst. Wisch von oben runter und tipp auf „Bitte nicht stören“.</p>') + '<button class="btn" id="stan">' + icon('tonaus') + 'Ist an, 2 Stunden starten</button>' + klein('Kann ich nicht nachprüfen, zählt darum als Ehrlich: +' + lohn.schutz + ' % Schutz.'), bind() { $('stan').onclick = () => Stumm.start(false); } };
+    },
+    start(echt) { G.stumm = { bis: Date.now() + Stumm.min * 6e4, echt }; save(); UI.closeModal(); chips(); UI.toast(echt ? 'Mitteilungen sind stumm. Anrufe kommen durch.' : 'Läuft. In 2 Stunden frag ich nach.'); Geraet.melde(2, 'Zwei Stunden geschafft', 'Hol dir deinen Schutz ab.', G.stumm.bis); },
+    ende() { if (G.stumm && G.stumm.echt && Geraet.handy) Geraet.handy.stummAus().catch(() => { }); Geraet.meldeWeg(2); G.stumm = null; save(); chips(); },
+    async tick() {
+      if (!G.stumm || Stumm.busy || document.hidden || Date.now() < G.stumm.bis || !frei()) return; Stumm.busy = true; let art = 'ehrlich', gehalten = true;
+      if (G.stumm.echt) try { const i = await Geraet.handy.stummInfo(); gehalten = i.gehalten; art = 'auto'; } catch (e) { }
+      const ab = () => { Stumm.ende(); if (taskDoneToday('mitteilungen')) UI.closeModal(); else UI.finishTaskPublic('mitteilungen', 0, art); }; Stumm.busy = false; if (!G.stumm) return;
+      if (!gehalten) { Stumm.ende(); return UI.toast('Mitteilungen waren zwischendurch wieder an, das zählt leider nicht.'); } if (art === 'auto') return ab();
+      UI.modal(UI.hero(icon('tonaus'), 'blue') + '<h2>2 Stunden um!</h2><p class="t">War „Nicht stören“ die ganze Zeit an? Denk dran, es jetzt wieder auszuschalten.</p><button class="btn" id="fja">' + icon('haken') + 'Ja, war an</button><button class="btn sec2" id="fnein">Nein, diesmal nicht</button>'); $('fja').onclick = ab; $('fnein').onclick = () => { Stumm.ende(); UI.closeModal(); };
+    },
+  };
+
+  // ----- Runde um den Block: läuft auf der Karte mit, Fundorte und Funksprüche nimmt man nebenbei mit -----
+  const Runde = {
+    min: () => Math.floor(((G.runde || {}).sek || 0) / 60),
+    los() { G.runde = { start: Date.now(), sek: 0, m: 0, funde: 0 }; save(); Lauf.erlauben(); UI.closeModal(); UI.closeSheet(); UI.setView('map'); MapView.center(); chips(); MapView.laufleiste(); Sound.play('up'); if (G.echt.wegtipp) UI.toast('Los geht’s! Lauf, wohin du willst.'); else Weg.tipp(); },
+    zeigen() {
+      const m = Runde.min(), t = T.spazieren, gut = m >= t.min; UI.modal(UI.hero(icon('schritte'), 'blue') + '<h2>Runde um den Block</h2><div class="cmp" style="grid-template-columns:1fr 1fr;margin:12px 0"><span><b>' + m + ' Min.</b>gelaufen</span><span><b>' + UI.fmt(G.runde.m) + ' m</b>zu Fuß</span></div>' + (G.runde.funde ? UI.ev('good', UI.plural(G.runde.funde, 'Ziel', 'Ziele') + ' unterwegs eingesammelt', 'kiste') : UI.ev('info', 'Komm an Fundorten oder Funksprüchen vorbei, die zählen gleich mit.', 'kiste')) + '<p class="sub">' + Lauf.text + '</p><button class="btn" id="rfe">' + icon('haken') + (gut ? 'Runde beenden und abholen' : 'Runde beenden, zu kurz für eine Belohnung') + '</button>' + (gut ? '' : klein('Ab ' + t.min + ' Minuten Laufen zählt sie. Stehen zählt nicht mit.')) + '<button class="btn sec2" id="mclose">Weiterlaufen</button>');
+      $('mclose').onclick = UI.closeModal; $('rfe').onclick = Runde.ende;
+    },
+    ende() { const m = Runde.min(); G.runde = null; Lauf.passe(); if (!G.gang) Lauf.schlafen(); save(); UI.closeModal(); chips(); MapView.laufleiste(); if (m < T.spazieren.min) return UI.toast('Deine Meter bleiben auf der Karte zum Abholen.'); if (taskDoneToday('spazieren')) return UI.toast('Schöne Runde! Die Aufgabe hattest du heute schon.'); UI.finishTaskPublic('spazieren', Math.floor(m / 5) * 5, 'auto'); },
+  };
 
   // ----- Echte Wege: losgehen, die Figur läuft mit, am Ziel zählt es von selbst -----
   const Weg = {
+    // Neues Ziel angetippt, während man unterwegs ist: sofort umschalten, die gelaufenen Meter bleiben
+    wechsel(t) { Weg.setze(t); chips(); UI.toast('Neues Ziel: ' + (t.kind === 'funk' ? S[t.f.surv].name : t.name)); },
+    setze(t) { const vor = G.gang; G.gang = { kind: t.kind, id: t.id, name: t.name, x: t.x, z: t.z, m: t.m, start: vor ? vor.start : Date.now(), fuss: vor ? vor.fuss : 0, roh: 0, a: vor ? vor.a : undefined }; save(); return vor; },
     los(t) {
-      G.gang = { kind: t.kind, id: t.id, name: t.name, x: t.x, z: t.z, m: t.m, start: Date.now(), fuss: 0, roh: 0 }; save(); Lauf.erlauben(); UI.closeSheet(); MapView.deselect(); MapView.center(); chips(); MapView.laufleiste(); Sound.play('up'); UI.toast('Los geht’s! Deine Figur läuft mit.');
-      if (!G.echt.wegtipp) { G.echt.wegtipp = true; save(); UI.modal(UI.hero(icon('schritte'), 'blue') + '<h2>So zählt dein Weg</h2>' + UI.ev('info', 'Am besten bleibt das Spiel offen. Ist das Handy gesperrt, zählt nur die Luftlinie, und das erst, wenn du wieder reinschaust.', 'uhr') + UI.ev('info', 'Zu Fuß zählt. Bei Auto, Bus oder Rad stoppt die Zählung von selbst.', 'schritte') + UI.ev('warn', 'Schau auf die Straße, nicht aufs Handy. Betritt keine Privatgrundstücke, das Ziel zählt auch von der Straße aus.', 'info') + '<button class="btn" id="mclose">Alles klar</button>'); $('mclose').onclick = UI.closeModal; }
+      const vor = Weg.setze(t); Lauf.erlauben(); UI.closeSheet(); MapView.deselect(); MapView.center(); chips(); MapView.laufleiste(); Sound.play('up'); if (!vor) UI.toast('Los geht’s! Deine Figur läuft mit.');
+      if (!G.echt.wegtipp) Weg.tipp();
+    },
+    tipp() {
+      { G.echt.wegtipp = true; save(); UI.modal(UI.hero(icon('schritte'), 'blue') + '<h2>So zählt dein Weg</h2>' + UI.ev('info', Geraet.app ? G.settings.hinten === false ? 'Lass das Spiel offen oder schau am Ziel kurz rein. Den Standort in der Hosentasche kannst du unter „Mehr“ einschalten.' : 'Du kannst das Handy sperren und einstecken. Der Standort läuft nur mit, bis du ankommst oder abbrichst.' : 'Du kannst das Handy einstecken. Dann zählt die Luftlinie, sobald du am Ziel wieder reinschaust.', 'uhr') + UI.ev('info', 'Zu Fuß zählt. Bei Auto, Bus oder Rad stoppt die Zählung von selbst.', 'schritte') + UI.ev('warn', 'Schau auf die Straße, nicht aufs Handy. Betritt keine Privatgrundstücke, das Ziel zählt auch von der Straße aus.', 'info') + '<button class="btn" id="mclose">Alles klar</button>'); $('mclose').onclick = UI.closeModal; }
     },
     rest() { const g = G.gang; return Math.round(Math.hypot(g.x - G.map.px, g.z - G.map.pz) / 10) * 10; },
     karte() { const p = Geo.zuLL(G.gang.x, G.gang.z), q = p.lat.toFixed(5) + ',' + p.lon.toFixed(5); return /iPhone|iPad|Mac/.test(navigator.userAgent) ? 'https://maps.apple.com/?daddr=' + q + '&dirflg=w' : 'https://www.google.com/maps/dir/?api=1&travelmode=walking&destination=' + q; },
@@ -129,8 +185,8 @@ const Alltag = (() => {
   // ----- Kleine Anzeigen über der Leiste: laufender Timer, laufender Weg -----
   function chips() {
     const el = $('chips'); if (!el) return; let h = ''; const zeit = Focus.rest();
-    if (zeit) h += '<button id="ch1">' + icon('uhr') + '<b>' + zeit + '</b>' + (T[G.timer.t] || {}).name + '</button>'; if (G.gang && !Tutorial.active) h += '<button id="ch2">' + icon('schritte') + '<b>' + (Lauf.frisch ? UI.fmt(Weg.rest()) + ' m' : 'Unterwegs') + '</b>' + esc(G.gang.name) + '</button>';
-    if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; if ($('ch1')) $('ch1').onclick = () => Focus.zeigen(); if ($('ch2')) $('ch2').onclick = () => Weg.zeigen(); }
+    if (zeit) h += '<button id="ch1">' + icon('uhr') + '<b>' + zeit + '</b>' + (T[G.timer.t] || {}).name + '</button>'; if (G.stumm) h += '<button id="ch4">' + icon('tonaus') + '<b>' + Stumm.rest() + ' Min.</b>stumm</button>'; if (G.runde && !Tutorial.active) h += '<button id="ch3">' + icon('schritte') + '<b>' + Runde.min() + ' Min.</b>Runde</button>'; if (G.gang && !Tutorial.active) h += '<button id="ch2">' + icon('schritte') + '<b>' + (Lauf.frisch ? UI.fmt(Weg.rest()) + ' m' : 'Unterwegs') + '</b>' + esc(G.gang.name) + '</button>';
+    if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; if ($('ch1')) $('ch1').onclick = () => Focus.zeigen(); if ($('ch2')) $('ch2').onclick = () => Weg.zeigen(); if ($('ch3')) $('ch3').onclick = () => Runde.zeigen(); if ($('ch4')) $('ch4').onclick = () => UI.openTask('mitteilungen'); }
   }
 
   // ----- Notizen: Was beim Testen auffällt, direkt für Claude aufschreiben -----
@@ -143,11 +199,11 @@ const Alltag = (() => {
   }
 
   function init() {
-    setInterval(() => { Focus.tick(); chips(); }, 500); setInterval(pruefen, 5000); setInterval(() => Lauf.passe(), 3000); Ort.nachladen();
+    setInterval(() => { Focus.tick(); Stumm.tick(); chips(); }, 500); setInterval(pruefen, 5000); setInterval(() => Lauf.passe(), 3000); Ort.nachladen();
     document.addEventListener('visibilitychange', () => { Lauf.passe(); if (!document.hidden) setTimeout(pruefen, 400); }); window.addEventListener('pageshow', () => setTimeout(pruefen, 400));
     if (G.tutorial.done && !G.echt.an && !G.echt.gefragt && G.stats.tasks > 0) setTimeout(() => { if (frei()) angebot(); }, 1200); else setTimeout(pruefen, 1200);
   }
-  return { vorschlaege, init, an, starten, angebot, aufgabe, zuFrueh, pruefen, bisMorgen, vorschlagHtml, kalenderHtml, albumHtml, notizHtml, bindNotiz, chips, Weg, heute };
+  return { vorschlaege, init, an, starten, angebot, aufgabe, zuFrueh, pruefen, bisMorgen, vorschlagHtml, kalenderHtml, albumHtml, notizHtml, bindNotiz, chips, Weg, Runde, Stumm, timerMin, heute };
 })();
 
 // ===== Spielstand online sichern (nur in der Online-Fassung auf claude.ai) =====

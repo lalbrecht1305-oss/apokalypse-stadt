@@ -17,9 +17,9 @@ function newState() {
     v: 1, day: 1, res: { holz: 150, stein: 150, schrott: 0 }, schutz: 40,
     b: {}, surv: {}, today: null, streak: 0, verifiedPoints: 0,
     heim: null, umland: null,
-    map: { px: 0, pz: 0, nebel: {}, orte: [], funk: [], fund: [], fundWeek: -1, funkSeq: 0, seen: [], stufe: 0 }, travel: newTravel(), deko: [], urlaub: { an: false, rest: 5 },
+    map: { px: 0, pz: 0, nebel: {}, orte: [], funk: [], fund: [], fundWeek: -1, funkSeq: 0, seen: [], stufe: 0, v6: 1 }, travel: newTravel(), deko: [], urlaub: { an: false, rest: 5 },
     tutorial: { done: false }, netz: null, tipps: {}, log: [], stats: { tasks: 0, walked: 0 },
-    echt: { an: false, datum: null }, kal: {}, timer: null, gang: null, notizen: [], ts: 0, history: [], pass: { claimed: [] }, muted: false, settings: { zeit: 'echt', grafik: 'auto' },
+    echt: { an: false, datum: null }, kal: {}, timer: null, gang: null, runde: null, notizen: [], ts: 0, history: [], pass: { claimed: [] }, muted: false, settings: { zeit: 'echt', grafik: 'auto' },
   };
   BUILDINGS.forEach(b => { s.b[b.id] = { built: !!b.start, level: 1, lastDay: 1, status: 'ok' }; });
   SURVIVORS.forEach(v => { s.surv[v.id] = { rescued: false, house: false, unhappy: 0 }; });
@@ -34,7 +34,7 @@ function importSave(t) { try { t = t.trim(); if (!t.startsWith('APO1:')) return 
 const goalAreasOf = h => Math.min(3, (h.done || []).length);
 function save() { G.ts = Date.now(); if (typeof Cloud !== 'undefined') Cloud.geaendert(); if (typeof Netz !== 'undefined') Netz.geaendert(); const txt = JSON.stringify(G); try { localStorage.setItem(SAVE_KEY, txt); } catch (e) { /* kein Speicher verfügbar */ } if (typeof Geraet !== 'undefined') Geraet.sichern(txt); }
 function load() {
-  try { const raw = localStorage.getItem(SAVE_KEY); if (raw) { const s = JSON.parse(raw); if (s && s.v === 1) { s.history = s.history || []; s.pass = s.pass || { claimed: [] }; s.settings = Object.assign({ zeit: 'echt', grafik: 'auto' }, s.settings); s.today = Object.assign(freshToday(), s.today); s.map.seen = s.map.seen || []; s.map.stufe = s.map.stufe || 0; s.travel = Object.assign(newTravel(), s.travel); s.deko = s.deko || []; s.urlaub = s.urlaub || { an: false, rest: 5 }; s.echt = s.echt || { an: false, datum: null }; if (!s.kal) { s.kal = {}; s.history.forEach(h => { s.kal[h.day] = goalAreasOf(h); }); } s.timer = s.timer || null; s.gang = s.gang || null; s.notizen = s.notizen || []; s.ts = s.ts || 1; umziehen(s); ohneTabu(s.map); umlandSetzen(s.umland); return s; } } } catch (e) { }
+  try { const raw = localStorage.getItem(SAVE_KEY); if (raw) { const s = JSON.parse(raw); if (s && s.v === 1) { s.history = s.history || []; s.pass = s.pass || { claimed: [] }; s.settings = Object.assign({ zeit: 'echt', grafik: 'auto' }, s.settings); s.today = Object.assign(freshToday(), s.today); s.map.seen = s.map.seen || []; s.map.stufe = s.map.stufe || 0; s.travel = Object.assign(newTravel(), s.travel); s.deko = s.deko || []; s.urlaub = s.urlaub || { an: false, rest: 5 }; s.echt = s.echt || { an: false, datum: null }; if (!s.kal) { s.kal = {}; s.history.forEach(h => { s.kal[h.day] = goalAreasOf(h); }); } s.timer = s.timer || null; s.gang = s.gang || null; s.notizen = s.notizen || []; s.ts = s.ts || 1; umziehen(s); ohneTabu(s.map); s.runde = s.runde || null; if (!s.map.v6) { s.map.v6 = 1; (s.map.fund || []).forEach(f => { if (!f.taken) { f.holz = Math.round(f.holz / 2); f.stein = Math.round(f.stein / 2); f.schrott = Math.ceil(f.schrott / 2); } }); } umlandSetzen(s.umland); return s; } } } catch (e) { }
   return null;
 }
 // Alter Stand aus Version 1 bis 3: Moringen als Wohnort eintragen, Ziele und aufgedeckte Karte übernehmen
@@ -72,7 +72,16 @@ function weather(day) {
 }
 
 // ----- Aufgaben-Angebot des Tages: abhängig von Stufe, Wetter und Tag -----
-// Immer dabei: mindestens eine leichte und mindestens eine geprüfte (AUTO/FOTO) Aufgabe.
+// Immer dabei: mindestens eine leichte und mindestens eine, die auch ohne Health mehr als ehrlich ist (Foto, Timer oder Runde mit GPS).
+const sicher = t => t.pruef === 'foto' || t.pruef === 'timer' || !!t.tm || t.id === 'spazieren';
+// Welche Prüfstufe ist für diese Aufgabe gerade drin? Im Probier-Modus wird alles nachgestellt.
+function stufeJetzt(t) {
+  if (t.pruef !== 'auto' || !(G.echt && G.echt.an)) return t.pruef;
+  if (typeof Geraet !== 'undefined' && Geraet.wert(t.id)) return 'auto';
+  if (t.id === 'mitteilungen') return typeof Geraet !== 'undefined' && Geraet.handy ? 'auto' : 'ehrlich'; // nur Android darf wirklich stummschalten
+  if (t.id === 'spazieren') return typeof Lauf !== 'undefined' && Lauf.zustand === 'gesperrt' ? 'timer' : 'auto';
+  return t.tm ? 'timer' : 'ehrlich';
+}
 function offers(bId) {
   const n = OFFER_COUNT[G.b[bId].level] || 3, w = weather(G.day), swaps = (G.today.swaps || {})[bId] || [];
   let pool = shuffle(TASKS.filter(t => t.b === bId), rng(G.day * 131 + bId.length * 977 + bId.charCodeAt(0)));
@@ -83,10 +92,10 @@ function offers(bId) {
     const i = rest.findIndex(test); if (i < 0) return;
     for (let k = list.length - 1; k >= 0; k--) { // ersetzt die letzte Aufgabe, ohne die andere Regel zu brechen
       const cand = list.slice(); cand[k] = rest[i];
-      if (cand.some(t => t.leicht) >= list.some(t => t.leicht) && cand.some(t => t.pruef !== 'ehrlich') >= list.some(t => t.pruef !== 'ehrlich')) { rest.push(list[k]); list[k] = rest.splice(i, 1)[0]; return; }
+      if (cand.some(t => t.leicht) >= list.some(t => t.leicht) && cand.some(t => sicher(t)) >= list.some(t => sicher(t))) { rest.push(list[k]); list[k] = rest.splice(i, 1)[0]; return; }
     }
   };
-  ensure(t => t.pruef !== 'ehrlich'); ensure(t => t.leicht);
+  ensure(t => sicher(t)); ensure(t => t.leicht);
   swaps.forEach(([from, to]) => { const i = list.findIndex(t => t.id === from); if (i >= 0 && T[to] && !list.includes(T[to])) list[i] = T[to]; });
   return list;
 }
@@ -95,9 +104,9 @@ function canSwap(bId) { return !((G.today.swaps || {})[bId]) && TASKS.filter(t =
 function swapTask(bId, taskId) {
   if (!canSwap(bId) || taskDoneToday(taskId)) return null;
   const cur = offers(bId), others = TASKS.filter(t => t.b === bId && !cur.includes(t));
-  const old = T[taskId], checked = others.filter(t => t.pruef !== 'ehrlich');
+  const old = T[taskId], checked = others.filter(sicher);
   // die einzige geprüfte Aufgabe nicht gegen eine Ehrlich-Aufgabe tauschen
-  const pool = old.pruef !== 'ehrlich' && cur.filter(t => t.pruef !== 'ehrlich').length === 1 && checked.length ? checked : others;
+  const pool = sicher(old) && cur.filter(sicher).length === 1 && checked.length ? checked : others;
   const easy = pool.filter(t => t.leicht), pick = shuffle(easy.length ? easy : pool, rng(G.day * 577 + taskId.length * 31))[0];
   G.today.swaps = G.today.swaps || {}; G.today.swaps[bId] = [[taskId, pick.id]]; save(); return pick;
 }
@@ -124,14 +133,19 @@ function works(id) { const v = G.surv[id]; return !!(v && v.rescued && v.house &
 
 function survivorFor(bId) { return SURVIVORS.find(s => s.b === bId && hasSurv(s.id)); }
 
-function calcReward(task, amount) {
+function artVon(task, art, amount) { // Stufe, mit der eine Aufgabe zählt
+  let a = art === 'uebung' || !STUFE[art] ? task.pruef : art; if (task.pruef === 'ehrlich') a = 'ehrlich';
+  if (a === 'timer' && task.typ === 'mess' && task.unit === 'Min.' && amount < TIMER_MIN) a = 'ehrlich'; return a;
+}
+function calcReward(task, amount, art) {
   const bs = G.b[task.b];
   let base;
   if (task.typ === 'mess') { const f = a => Math.min(a, task.soft || 1e9) * task.rate + Math.max(0, a - (task.soft || 1e9)) * task.rate * 0.4, w = task.id === 'karte_lauf' ? G.today.kl || 0 : 0; base = f(Math.min(w + Math.max(amount, task.min), task.max)) - f(Math.min(w, task.max)); } // ab „soft“ zählt mehr nur noch zu 40 %
   else if (task.typ === 'screen') base = Math.max(0, 6 - amount) * 12;
   else base = task.reward;
-  const parts = [];
-  let mult = 1;
+  const parts = [], a = artVon(task, art, amount);
+  let mult = task.id === 'karte_lauf' ? 1 : AUFGABEN_PLUS;
+  if (task.pruef !== 'ehrlich' && STUFE[a].f < 1) { mult *= STUFE[a].f; parts.push(a === 'timer' ? 'Timer: ' + STUFE.timer.f * 100 + ' %' : 'Ehrlich: ' + STUFE.ehrlich.f * 100 + ' %'); }
   if (isActive(task.b) && bs.level > 1) { mult *= LEVEL_MULT[bs.level]; parts.push('Stufe ' + bs.level + ': ×' + LEVEL_MULT[bs.level]); }
   else if (bs.level > 1) parts.push('Stufen-Bonus aus (Gebäude war nicht aktiv)');
   const sv = survivorFor(task.b);
@@ -151,36 +165,47 @@ function calcReward(task, amount) {
 
 function taskDoneToday(id) { return G.today.done.some(d => d.t === id); }
 
-function completeTask(taskId, amount, art) { // art: 'selbst' = nur eingetragen, 'uebung' = Tutorial. Beides ohne Ranglisten-Punkte
+function zielPruefen() { // Tagesziel gerade geschafft? Dann einmal am Tag die Belohnung
+  if (G.today.goalPaid || goalCount() < GOAL_AREAS) return null;
+  G.today.goalPaid = true; const z = goalReward(); G.res.holz += z; G.res.stein += z; G.res.schrott += 1; return { holz: z, stein: z, schrott: 1 };
+}
+function completeTask(taskId, amount, art) { // art: Prüfstufe (auto, foto, timer, ehrlich) oder 'uebung' = Tutorial, ohne Ranglisten-Punkte
   const task = T[taskId] || (taskId === 'karte_lauf' ? KARTE_LAUF : null);
   if (!task) return null;
   if (taskId !== 'karte_lauf' && taskDoneToday(taskId)) return { err: 'Diese Aufgabe hast du heute schon erledigt.' };
-  if (task.pruef === 'ehrlich' && G.today.ehrlich >= MAX_EHRLICH) return { err: 'Heute schon ' + MAX_EHRLICH + ' Ehrlich-Aufgaben. Mehr gibt es erst morgen.' };
+  const st = artVon(task, art, amount);
+  if (st === 'ehrlich' && G.today.ehrlich >= MAX_EHRLICH) return { err: 'Heute schon ' + MAX_EHRLICH + ' Ehrlich-Aufgaben. Mehr gibt es erst morgen. Mit Timer oder Foto geht noch was.' };
   const before = goalCount();
-  const r = calcReward(task, amount);
+  const r = calcReward(task, amount, st);
   if (taskId === 'karte_lauf') G.today.kl = (G.today.kl || 0) + amount;
   G.res.holz += r.holz; G.res.stein += r.stein; G.schutz = Math.min(100, G.schutz + r.schutz);
   const bs = G.b[task.b];
   bs.lastDay = G.day; bs.status = 'ok';
-  if (task.pruef === 'ehrlich') G.today.ehrlich++;
-  const pts = task.pruef === 'ehrlich' || art ? 0 : Math.round(r.total / 4);
+  if (st === 'ehrlich') G.today.ehrlich++;
+  const pts = art === 'uebung' ? 0 : punkteFuer(task, amount, st);
   G.verifiedPoints += pts;
-  G.today.done.push({ t: taskId, name: task.name, amount, b: task.b, pruef: task.pruef, r, pts });
+  G.today.done.push({ t: taskId, name: task.name, amount, b: task.b, pruef: st, r, pts });
   if (!G.today.buildings.includes(task.b)) G.today.buildings.push(task.b);
   G.stats.tasks++;
-  let goal = null;
   // Wunsch eines Bewohners erfüllt?
   let wish = null; const wq = openWish();
   if (wq && wq.b === task.b) { G.today.wish.done = true; G.res.holz += WUNSCH.holz; G.res.stein += WUNSCH.stein; G.surv[wq.sid].unhappy = 0; wish = 'Wunsch von ' + S[wq.sid].name + ' erfüllt: ' + WUNSCH.holz + ' Holz und ' + WUNSCH.stein + ' Stein extra.'; }
-  // Gelaufene und gefahrene Meter schieben auch die Fernreise an
-  const meter = { laufen: 1, karte_lauf: 1, rad: 0.5, schritte: 0.7, spazieren: 80 }[taskId]; const reise = meter ? travelAdd(amount * meter) : null;
-  const after = goalCount();
-  if (!G.today.goalPaid && after >= GOAL_AREAS) {
-    G.today.goalPaid = true; const z = goalReward(); G.res.holz += z; G.res.stein += z; goal = { holz: z, stein: z };
-  }
+  // Gelaufene und gefahrene Meter schieben auch die Fernreise an. Bei der gemessenen Runde zählen die Meter schon über die Karte.
+  const meter = { laufen: 1, karte_lauf: 1, rad: 0.5, schritte: 0.7, spazieren: st === 'auto' && G.echt.an ? 0 : 80 }[taskId]; const reise = meter ? travelAdd(amount * meter) : null;
+  const after = goalCount(), goal = zielPruefen();
   SURVIVORS.forEach(s => { if (s.b === task.b && G.surv[s.id].rescued) G.surv[s.id].unhappy = 0; });
   save();
-  return { r, pts, goal, task, art, counted: after > before, goalNow: after, wish, reise, extraEhrlich: task.pruef === 'ehrlich' && goalAreas().extra.includes(task.b) };
+  return { r, pts, goal, task, art: art === 'uebung' ? art : st, counted: after > before, goalNow: after, wish, reise, extraEhrlich: st === 'ehrlich' && goalAreas().extra.includes(task.b) };
+}
+// Volle Punkte gibt es für Gemessenes und Fotos, halbe für den Timer, keine fürs Abhaken
+function punkteFuer(task, amount, st) { const voll = task.pruef === 'ehrlich' ? 0 : calcReward(task, amount, 'auto').total; return Math.round(voll / 4 * STUFE[st].p); }
+// Health hat das Training nachträglich gefunden: Aus Timer oder Ehrlich wird Gemessen, der Rest der Belohnung kommt dazu
+function aufwerten(d, wert) {
+  const task = T[d.t]; if (!task || task.pruef === 'ehrlich' || !['timer', 'ehrlich'].includes(d.pruef) || d.uebung) return null;
+  if (!(d.amount ? wert.wert >= d.amount * 0.6 && wert.wert >= task.min : wert.min ? wert.wert >= wert.min : wert.max ? wert.wert < wert.max : false)) return null;
+  const neu = calcReward(task, d.amount, 'auto'), plus = {}; ['holz', 'stein', 'schutz'].forEach(k => { plus[k] = Math.max(0, neu[k] - (d.r[k] || 0)); });
+  G.res.holz += plus.holz; G.res.stein += plus.stein; G.schutz = Math.min(100, G.schutz + plus.schutz); const p = punkteFuer(task, d.amount, 'auto'); G.verifiedPoints += Math.max(0, p - d.pts);
+  if (d.pruef === 'ehrlich') G.today.ehrlich = Math.max(0, G.today.ehrlich - 1); d.pruef = 'auto'; d.pts = Math.max(p, d.pts); d.r = Object.assign({}, neu); const goal = zielPruefen(); save(); return { task, plus, pts: p, goal };
 }
 
 const KARTE_LAUF = { id: 'karte_lauf', b: 'sportplatz', name: 'Spaziergang (Karte)', typ: 'mess', pruef: 'auto', unit: 'm', min: 0, max: 10000, step: 1, soft: 2500, rate: 0.08, via: 'GPS' };
@@ -277,13 +302,22 @@ function ersteSignale() {
   G.map.funk = []; [a, b].forEach((q, i) => { if (q && offen[i]) G.map.funk.push({ id: ++G.map.funkSeq, poi: q.p.n, x: q.p.x, z: q.p.z, surv: offen[i], until: G.day + 2 + i }); }); rollFund();
 }
 function poiByName(n) { return G.map.orte.find(p => p.n === n) || G.map.funk.concat(G.map.fund).filter(f => f.poi === n).map(f => ({ n, x: f.x, z: f.z }))[0]; }
+const fundInhalt = r => ({ schrott: 2 + Math.floor(r() * 3), holz: 15 + Math.floor(r() * 4) * 5, stein: 15 + Math.floor(r() * 4) * 5 }); // bewusst weniger als eine gute Aufgabe
 function rollFund() {
   const week = Math.floor((G.day - 1) / 7);
   if (G.map.fundWeek === week || !G.map.orte.length) return;
-  G.map.fundWeek = week;
+  // Neue Woche: Was noch da liegt, wechselt den Ort. Leere Plätze füllt fundNach() nach und nach auf.
+  const erste = G.map.fundWeek < 0, offen = erste ? FUND_MAX : G.map.fund.filter(f => !f.taken).length; G.map.fundWeek = week;
   const used = new Set(G.map.funk.map(f => f.poi)), r = rng(week * 4513 + 17);
-  const cand = shuffle(G.map.orte.filter(p => !used.has(p.n) && zumStadtplatz(p) < laufRadius() * 1.25), r).slice(0, 6);
-  G.map.fund = cand.map((p, i) => ({ id: i + 1, poi: p.n, x: p.x, z: p.z, schrott: 3 + Math.floor(r() * 6), holz: 30 + Math.floor(r() * 4) * 10, stein: 30 + Math.floor(r() * 4) * 10, taken: false }));
+  const cand = shuffle(G.map.orte.filter(p => !used.has(p.n) && zumStadtplatz(p) < laufRadius() * 1.25), r).slice(0, offen);
+  G.map.fund = cand.map(p => Object.assign({ id: fundId(), poi: p.n, x: p.x, z: p.z, taken: false }, fundInhalt(r)));
+}
+function fundId() { return G.map.fundSeq = Math.max(G.map.fundSeq || 0, ...(G.map.fund || []).map(f => f.id), 0) + 1; }
+// Jeden Tag taucht höchstens ein neuer Fundort auf, bis wieder alle Plätze belegt sind
+function fundNach(ev) {
+  G.map.fund = G.map.fund.filter(f => !f.taken || f.taken >= G.day - 7 || f.taken === true); const offen = G.map.fund.filter(f => !f.taken); if (offen.length >= FUND_MAX || !G.map.orte.length) return;
+  const r = rng(G.day * 2711 + 3), zu = new Set(G.map.funk.map(f => f.poi).concat(G.map.fund.map(f => f.poi))), o = shuffle(G.map.orte.filter(p => zumStadtplatz(p) < laufRadius() * 1.25), r), frei = o.filter(p => !zu.has(p.n)), nimm = (frei.length ? frei : o.filter(p => !offen.some(f => f.poi === p.n) && !G.map.funk.some(f => f.poi === p.n))).slice(0, FUND_NACH);
+  nimm.forEach(p => { G.map.fund = G.map.fund.filter(f => f.poi !== p.n); G.map.fund.push(Object.assign({ id: fundId(), poi: p.n, x: p.x, z: p.z, taken: false }, fundInhalt(r))); ev.push({ k: 'info', ic: 'kiste', t: 'Neuer Fundort auf der Karte: ' + p.n + '.' }); });
 }
 function mapNewDay(ev) {
   const before = G.map.funk.length;
@@ -307,7 +341,7 @@ function mapNewDay(ev) {
       }
     }
   }
-  const wk = G.map.fundWeek; rollFund();
+  const wk = G.map.fundWeek; rollFund(); fundNach(ev);
   if (G.map.fundWeek !== wk) ev.push({ k: 'info', t: 'Neue Woche: Die Fundorte auf der Karte haben gewechselt.' });
 }
 function rescue(funkId) {
@@ -318,7 +352,7 @@ function rescue(funkId) {
 }
 function collectFund(id) {
   const f = G.map.fund.find(x => x.id === id); if (!f || f.taken) return null;
-  f.taken = true; G.res.schrott += f.schrott; G.res.holz += f.holz; G.res.stein += f.stein; save(); return f;
+  f.taken = G.day; G.res.schrott += f.schrott; G.res.holz += f.holz; G.res.stein += f.stein; save(); return f;
 }
 
 // ----- Entdecken: neue Orte und Meilensteine -----

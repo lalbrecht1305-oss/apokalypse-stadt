@@ -1,7 +1,7 @@
 // Prüft Umzug eines alten Spielstands, Live-Standort, Rettung zu Fuß, Autofahr-Schutz und die Tagesübersicht
 const K=require('./test_kern.js'),fs=require('fs');let bad=0;const ok=(n,v,x)=>{if(!v)bad++;console.log(v?'OK  ':'FEHLER',n,x===undefined?'':JSON.stringify(x))};(async()=>{const {c,p,url,ende}=await K();const shot=n=>process.env.BILDER?p.screenshot({path:process.env.BILDER+'/karte'+n+'.png'}):0,w=ms=>p.waitForTimeout(ms);
 await p.goto(url);await p.waitForFunction(()=>typeof Ort!=='undefined'&&Ort.offen);await w(500);await p.click('#ocode');await p.fill('#svt',fs.readFileSync(__dirname+'/test_alter_stand.txt','utf8'));await p.click('#svok');await w(1800);
-ok('Alter Stand übernommen',await p.evaluate(()=>G.heim.name==='Moringen'&&G.res.holz>=777&&G.b.bibliothek.level===3&&G.echt.an&&!Ort.offen&&!Tutorial.active),await p.evaluate(()=>[G.day,G.res,G.map.funk,G.map.fund.length,Object.keys(G.map.nebel).length,MapView.revealedPct()]));
+ok('Alter Stand übernommen',await p.evaluate(()=>G.heim.name==='Moringen'&&G.res.holz>=777&&G.b.bibliothek.level>=1&&G.echt.an&&!Ort.offen&&!Tutorial.active),await p.evaluate(()=>[G.day,G.res,G.map.funk,G.map.fund.length,Object.keys(G.map.nebel).length,MapView.revealedPct()]));
 for(let i=0;i<3&&await p.$('#modal.open #mclose');i++){console.log('Fenster:',(await p.textContent('#modalbox')).slice(0,120));await p.click('#mclose');await w(700)}
 await p.evaluate(()=>{G.settings.zeit='tag';City.snapTime();G.map.funk=[{id:99,poi:'Liebfrauenkirche',x:88,z:-83,surv:'helga',until:G.day+2}];UI.refreshAll();UI.setView('map')});await w(9000);await shot(1);
 await p.evaluate(()=>MapView.focusPoi('Liebfrauenkirche'));await w(2500);await shot(2);

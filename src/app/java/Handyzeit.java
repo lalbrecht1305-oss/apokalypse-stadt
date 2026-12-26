@@ -34,6 +34,45 @@ public class Handyzeit extends Plugin {
         return a == AppOpsManager.MODE_ALLOWED;
     }
 
+    /** Startbildschirme, Telefon, Systemteile und wir selbst zaehlen nicht als andere App */
+    private Set<String> neutral() {
+        Set<String> egal = new HashSet<>(Arrays.asList("com.android.systemui", "android", "com.android.settings", "com.google.android.permissioncontroller", "com.android.permissioncontroller", "com.google.android.dialer", "com.android.dialer", "com.samsung.android.dialer", "com.android.incallui", "com.samsung.android.incallui", "com.android.server.telecom"));
+        egal.add(getContext().getPackageName());
+        for (ResolveInfo i : getContext().getPackageManager().queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)) egal.add(i.activityInfo.packageName);
+        return egal;
+    }
+
+    /** Wie lange war man zwischen von und bis in anderen Apps? Sperrbildschirm und Telefonieren zaehlen nicht. */
+    @PluginMethod
+    public void fremd(PluginCall call) {
+        JSObject r = new JSObject(); r.put("erlaubt", darf()); r.put("ms", 0);
+        if (!darf()) { call.resolve(r); return; }
+        long von = call.getData().optLong("von", 0), bis = call.getData().optLong("bis", System.currentTimeMillis()), ms = 0, seit = 0; Set<String> egal = neutral(); String vorn = null;
+        UsageEvents ev = ((UsageStatsManager) getContext().getSystemService(Context.USAGE_STATS_SERVICE)).queryEvents(von, bis); UsageEvents.Event e = new UsageEvents.Event();
+        while (ev.hasNextEvent()) {
+            ev.getNextEvent(e); int t = e.getEventType();
+            if (t == UsageEvents.Event.ACTIVITY_RESUMED) { if (vorn != null) ms += e.getTimeStamp() - seit; vorn = egal.contains(e.getPackageName()) ? null : e.getPackageName(); seit = e.getTimeStamp(); }
+            else if ((t == UsageEvents.Event.ACTIVITY_PAUSED && e.getPackageName().equals(vorn)) || t == UsageEvents.Event.SCREEN_NON_INTERACTIVE) { if (vorn != null) ms += e.getTimeStamp() - seit; vorn = null; }
+        }
+        if (vorn != null) ms += Math.max(0, bis - seit);
+        r.put("ms", ms); call.resolve(r);
+    }
+
+    @Override
+    public void load() { try { Stumm.aufraeumen(getContext()); } catch (Exception x) { } }
+
+    @PluginMethod
+    public void stummInfo(PluginCall call) { JSObject r = new JSObject(); r.put("erlaubt", Stumm.nm(getContext()).isNotificationPolicyAccessGranted()); long t = Stumm.merk(getContext()).getLong("ende", 0); if (t > 0 && t <= System.currentTimeMillis()) Stumm.ende(getContext()); r.put("an", t > System.currentTimeMillis()); r.put("gehalten", Stumm.merk(getContext()).getBoolean("gehalten", true)); call.resolve(r); }
+
+    @PluginMethod
+    public void stummErlauben(PluginCall call) { try { getActivity().startActivity(new Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)); } catch (Exception x) { } call.resolve(); }
+
+    @PluginMethod
+    public void stumm(PluginCall call) { if (!Stumm.nm(getContext()).isNotificationPolicyAccessGranted()) { call.reject("Erlaubnis fehlt"); return; } try { Stumm.start(getContext(), (long) (call.getDouble("minuten", 120.0) * 60000)); call.resolve(); } catch (Exception x) { call.reject("Stumm geht nicht: " + x); } }
+
+    @PluginMethod
+    public void stummAus(PluginCall call) { Stumm.ende(getContext()); call.resolve(); }
+
     @PluginMethod
     public void heute(PluginCall call) {
         JSObject r = new JSObject();
@@ -51,26 +90,26 @@ public class Handyzeit extends Plugin {
         UsageEvents ev = u.queryEvents(von, bis);
         UsageEvents.Event e = new UsageEvents.Event();
         Map<String, Long> zeit = new HashMap<>();
-        String vorn = null; long seit = 0; int entsperrt = 0;
+        String vorn = null; long seit = 0; int entsperrt = 0; long ab20 = von + 20 * 3600000L; long[] abend = {0};
         while (ev.hasNextEvent()) {
             ev.getNextEvent(e);
             int t = e.getEventType();
             if (t == UsageEvents.Event.ACTIVITY_RESUMED) {
-                if (vorn != null) zeit.merge(vorn, e.getTimeStamp() - seit, Long::sum);
+                if (vorn != null) { zeit.merge(vorn, e.getTimeStamp() - seit, Long::sum); if (SOZIAL.contains(vorn)) abend[0] += Math.max(0, e.getTimeStamp() - Math.max(seit, ab20)); }
                 vorn = e.getPackageName(); seit = e.getTimeStamp();
             } else if ((t == UsageEvents.Event.ACTIVITY_PAUSED && e.getPackageName().equals(vorn)) || t == UsageEvents.Event.SCREEN_NON_INTERACTIVE || t == UsageEvents.Event.DEVICE_SHUTDOWN) {
-                if (vorn != null) zeit.merge(vorn, e.getTimeStamp() - seit, Long::sum);
+                if (vorn != null) { zeit.merge(vorn, e.getTimeStamp() - seit, Long::sum); if (SOZIAL.contains(vorn)) abend[0] += Math.max(0, e.getTimeStamp() - Math.max(seit, ab20)); }
                 vorn = null;
             } else if (t == UsageEvents.Event.KEYGUARD_HIDDEN) entsperrt++;
         }
-        if (vorn != null) zeit.merge(vorn, bis - seit, Long::sum);
+        if (vorn != null) { zeit.merge(vorn, bis - seit, Long::sum); if (SOZIAL.contains(vorn)) abend[0] += Math.max(0, bis - Math.max(seit, ab20)); }
         long alles = 0, sozial = 0;
         for (Map.Entry<String, Long> z : zeit.entrySet()) {
             if (egal.contains(z.getKey())) continue;
             alles += z.getValue();
             if (SOZIAL.contains(z.getKey())) sozial += z.getValue();
         }
-        r.put("minuten", Math.round(alles / 60000.0)); r.put("sozial", Math.round(sozial / 60000.0)); r.put("entsperrt", entsperrt);
+        r.put("minuten", Math.round(alles / 60000.0)); r.put("sozial", Math.round(sozial / 60000.0)); r.put("entsperrt", entsperrt); r.put("abend", Math.round(abend[0] / 60000.0));
         call.resolve(r);
     }
 

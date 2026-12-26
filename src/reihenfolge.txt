@@ -13,6 +13,7 @@ map.js
 ui.js
 ort.js
 extras.js
+fotoki.js
 alltag.js
 netz.js
 main.js

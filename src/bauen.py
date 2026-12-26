@@ -43,13 +43,13 @@ if os.path.exists(os.path.join(S, 'pwa')):
     ver = hashlib.sha1((js + css + data).encode()).hexdigest()[:10]
     for f in os.listdir(os.path.join(S, 'pwa')):
         shutil.copy(os.path.join(S, 'pwa', f), os.path.join(P, 'dist/PWA', f))
-    out('PWA/three.js', three); out('PWA/karte.js', karte.replace('//# sourceMappingURL=maplibre-gl.js.map', '')); shutil.copy(os.path.join(S, 'daten/orte.json'), os.path.join(P, 'dist/PWA/orte.json'))
+    out('PWA/three.js', three); out('PWA/karte.js', karte.replace('//# sourceMappingURL=maplibre-gl.js.map', '')); shutil.copy(os.path.join(S, 'daten/orte.json'), os.path.join(P, 'dist/PWA/orte.json')); shutil.copy(os.path.join(S, 'daten/foto.bin'), os.path.join(P, 'dist/PWA/foto.bin'))
     q = os.path.join(P, 'dist/PWA/sw.js'); t = open(q, encoding='utf-8').read().replace('__VERSION__', ver); open(q, 'w', encoding='utf-8').write(t)
 
 # Fassung für die echte App: gleiche Dateien, dazu die Brücke zu den Handy-Funktionen, ohne Service Worker
 import subprocess
 if os.path.exists(os.path.join(P, 'node_modules/@capacitor/core')):
     out('App/index.html', page('<script src="three.js"></script><script src="karte.js"></script><script src="bruecke.js"></script>'))
-    for f in ('three.js', 'karte.js', 'orte.json'): shutil.copy(os.path.join(P, 'dist/PWA', f), os.path.join(P, 'dist/App', f))
+    for f in ('three.js', 'karte.js', 'orte.json', 'foto.bin'): shutil.copy(os.path.join(P, 'dist/PWA', f), os.path.join(P, 'dist/App', f))
     shutil.copy(os.path.join(S, 'app/privacypolicy.html'), os.path.join(P, 'dist/App/privacypolicy.html'))
     subprocess.run([os.path.join(P, 'node_modules/.bin/esbuild'), os.path.join(S, 'app/bruecke.js'), '--bundle', '--minify', '--format=iife', '--target=safari15', '--outfile=' + os.path.join(P, 'dist/App/bruecke.js'), '--log-level=warning'], check=True)

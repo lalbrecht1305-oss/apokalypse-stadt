@@ -68,8 +68,8 @@ p.t{font-size:15px;color:#cfdcdd}
 .task:hover{background:var(--p3)}.task:active{transform:scale(.99)}.task.done{opacity:.55;cursor:default}
 .task .n{font-size:15px;font-weight:600;line-height:1.25}.task .n small{display:block;font-weight:400;color:var(--mu);font-size:13px;margin-top:2px}
 .easy{color:var(--gr)}
-.badge{font:700 12px/1 BC,sans-serif;padding:5px 0;border-radius:6px;letter-spacing:.05em;width:54px;text-align:center;display:inline-block}
-.badge.auto{background:#1c4553;color:#b9e8f5}.badge.foto{background:#3c3163;color:#dccfff}.badge.ehrlich{background:#54430f;color:#ffe29a}
+.badge{font:700 11.5px/1 BC,sans-serif;padding:4px 6px;border-radius:5px;letter-spacing:.05em;text-align:center;display:inline-block;margin-right:6px}
+.badge.auto{background:#1c4553;color:#b9e8f5}.badge.foto{background:#5b3322;color:#ffd5bd}.badge.timer{background:#24483a;color:#bff0d6}.badge.ehrlich{background:#54430f;color:#ffe29a}
 .rw{font:700 17px/1.1 BC,sans-serif;white-space:nowrap;display:inline-flex;gap:8px;align-items:center;font-variant-numeric:tabular-nums}.rw .ic,.cost .ic,.reward .ic{width:20px;height:20px;vertical-align:-4px}.rw small{font:400 13px/1 Ba;color:var(--mu)}
 .btn{display:flex;align-items:center;justify-content:center;gap:8px;background:var(--or);color:#2a1503;border-radius:10px;min-height:48px;padding:8px 16px;font:700 19px/1.1 BC,"Arial Narrow",sans-serif;width:100%;margin-top:10px;box-shadow:0 3px 0 var(--or2);transition:transform .08s,box-shadow .08s}
 .btn:active{transform:translateY(3px);box-shadow:none}
@@ -215,3 +215,9 @@ a.btn{text-decoration:none}
 .feld{width:100%;min-height:52px;margin-top:10px;padding:10px 14px;border-radius:10px;border:2px solid #35505b;background:#0f1a20;color:var(--tx);font:600 18px/1.2 inherit;font-family:inherit;user-select:text;-webkit-user-select:text}.feld:focus{outline:none;border-color:var(--or)}.feld.code{text-transform:uppercase;letter-spacing:4px;text-align:center;font-size:24px}.feld.code::placeholder{letter-spacing:1px;text-transform:none;font-size:17px}
 .linkf{margin-top:12px;padding:12px;border-radius:10px;background:#0f1a20;font-size:14px;word-break:break-all;user-select:text;-webkit-user-select:text}.codef{margin:6px 0 4px;padding:10px;border-radius:10px;background:#0f1a20;text-align:center;font:700 32px/1.1 BC,sans-serif;letter-spacing:7px;cursor:pointer;user-select:text;-webkit-user-select:text}
 #visit~#tut{display:none}
+
+/* Haupt- und Nebenaufgaben */
+.task[data-task]{grid-template-columns:1fr auto;border-left:4px solid var(--or)}.task[data-sw]{grid-template-columns:1fr auto}.task.neben{border-left:4px solid #a98be8}.task .n small .badge{vertical-align:1px}
+.grp{font:700 15px/1 BC,sans-serif;letter-spacing:.03em;color:var(--or);margin:10px 0 7px}.grp.neben{color:#c3abf5;margin-top:14px}.grp small{font:400 13px/1 Ba,sans-serif;color:var(--mu);margin-left:4px;letter-spacing:0}.nebent{color:#c3abf5}
+.tipph{border:1px dashed var(--bl);background:transparent;margin:4px 0 10px;grid-template-columns:auto 1fr}.tipph svg{color:var(--bl)}
+ol.schritte{margin:8px 0 12px 20px}ol.schritte li{margin-bottom:6px}.av2 svg{width:24px;height:24px;color:var(--bl)}.shead .x.info{color:var(--bl)}

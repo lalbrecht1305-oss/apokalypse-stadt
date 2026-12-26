@@ -9,6 +9,7 @@
     "@capacitor/local-notifications": "^9.0.1",
     "@capacitor/preferences": "^9.0.3",
     "@capacitor/share": "^9.0.3",
+    "@capgo/background-geolocation": "^9.0.1",
     "@capgo/capacitor-health": "^9.0.1",
     "@capgo/capacitor-pedometer": "^9.0.2",
     "@fontsource/barlow": "^5.3.1",

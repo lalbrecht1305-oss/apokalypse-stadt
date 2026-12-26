@@ -6,7 +6,7 @@ if 'xmlns:tools' not in m: m = m.replace('<manifest ', '<manifest xmlns:tools="h
 nur = {'READ_STEPS', 'READ_DISTANCE', 'READ_SLEEP', 'READ_FLOORS_CLIMBED', 'READ_EXERCISE'}
 h = open('node_modules/@capgo/capacitor-health/android/src/main/AndroidManifest.xml', encoding='utf-8').read()
 weg = [p for p in re.findall(r'uses-permission android:name="(android\.permission\.health\.[A-Z0-9_]+)"', h) if p.split('.')[-1] not in nur]  # nur fragen, was wir wirklich brauchen
-extra = ['ACCESS_COARSE_LOCATION', 'ACCESS_FINE_LOCATION', 'ACTIVITY_RECOGNITION', 'POST_NOTIFICATIONS', 'USE_EXACT_ALARM', 'SYSTEM_ALERT_WINDOW', 'FOREGROUND_SERVICE', 'FOREGROUND_SERVICE_SPECIAL_USE']
+extra = ['ACCESS_COARSE_LOCATION', 'ACCESS_FINE_LOCATION', 'ACTIVITY_RECOGNITION', 'POST_NOTIFICATIONS', 'USE_EXACT_ALARM', 'SYSTEM_ALERT_WINDOW', 'FOREGROUND_SERVICE', 'FOREGROUND_SERVICE_SPECIAL_USE', 'FOREGROUND_SERVICE_LOCATION', 'ACCESS_NOTIFICATION_POLICY', 'RECEIVE_BOOT_COMPLETED']
 z = ''.join('    <uses-permission android:name="android.permission.%s" />\n' % p for p in extra if 'permission.' + p not in m)
 z += '    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" tools:node="replace" />\n'  # ab Android 13 reicht USE_EXACT_ALARM, sonst springt die App beim Timer in die Einstellungen
 z += '    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />\n'
@@ -23,9 +23,12 @@ m = m.replace('</application>', '''    <provider android:name="androidx.startup.
 m = m.replace('</application>', '''    <service android:name=".Sperre" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Selbst gestartete Handypause: haelt Videos, soziale Netzwerke und Spiele bis zum Ende des Timers zu" />
         </service>
+        <receiver android:name=".Stumm" android:exported="false"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /></intent-filter></receiver>
+        <receiver android:name="com.capgo.capacitor_background_geolocation.GeofenceBroadcastReceiver" tools:node="remove" />
+        <receiver android:name="com.capgo.capacitor_background_geolocation.GeofenceBootReceiver" tools:node="remove" />
     </application>''')
 open(A + '/AndroidManifest.xml', 'w', encoding='utf-8').write(m)
-for f in ('Handyzeit', 'Sperre'): shutil.copy('src/app/java/%s.java' % f, J + '/%s.java' % f)
+for f in ('Handyzeit', 'Sperre', 'Stumm'): shutil.copy('src/app/java/%s.java' % f, J + '/%s.java' % f)
 open(J + '/MainActivity.java', 'w').write('''package de.apokalypsestadt.app;
 
 import android.os.Bundle;
@@ -73,7 +76,7 @@ public class MainActivity extends BridgeActivity {
 }
 ''')
 g = open('android/app/build.gradle').read()
-g = re.sub(r'versionCode \d+', 'versionCode ' + os.environ.get('NUMMER', '1'), g); g = re.sub(r'versionName "[^"]+"', 'versionName "5.0"', g)
+g = re.sub(r'versionCode \d+', 'versionCode ' + os.environ.get('NUMMER', '1'), g); g = re.sub(r'versionName "[^"]+"', 'versionName "6.0"', g)
 open('android/app/build.gradle', 'w').write(g)
 v = open('android/variables.gradle').read(); v = re.sub(r'minSdkVersion = (\d+)', lambda q: 'minSdkVersion = %d' % max(26, int(q[1])), v); open('android/variables.gradle', 'w').write(v); print(v)
 s = open(A + '/res/values/strings.xml').read(); s = re.sub(r'(<string name="app_name">)[^<]*', r'\1Apo-Stadt', s); open(A + '/res/values/strings.xml', 'w').write(s)

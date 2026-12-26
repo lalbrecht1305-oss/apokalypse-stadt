@@ -167,11 +167,14 @@ const MapView = (() => {
   // ----- Live-Standort -----
   function standort() { if (Lauf.frisch && !walk) { const p = Geo.zuXZ(Lauf.pos.lat, Lauf.pos.lon); if (Math.hypot(p.x - G.map.px, p.z - G.map.pz) > 400) { ME.x = p.x; ME.z = p.z; if (folgen && map && aktiv) map.jumpTo({ center: [Lauf.pos.lon, Lauf.pos.lat] }); } G.map.px = p.x; G.map.pz = p.z; } laufleiste(); }
   function gelaufen(p) { aufdecken(p.lat, p.lon, 75); }
-  const naehe = () => 35 + Math.min(35, Lauf.pos ? Lauf.pos.acc : 35), noetig = t => Math.round(Math.min(250, zumStadtplatz(t) * 0.5) / 10) * 10, zuFuss = () => Math.round((G.lauf || {}).m || 0);
+  const naehe = () => 35 + Math.min(35, Lauf.pos ? Lauf.pos.acc : 35), noetig = t => { const q = G.map.letzt, nah = q && q.tag === G.day && Date.now() - q.t < 108e5 ? Math.hypot(t.x - q.x, t.z - q.z) : 1e9; return Math.round(Math.min(250, Math.min(zumStadtplatz(t), nah) * 0.5) / 10) * 10; } /* liegt es neben dem letzten Ziel, reicht der Weg von dort */, zuFuss = () => Math.round((G.lauf || {}).m || 0);
   const hier = r => G.map.funk.map(f => ({ type: 'funk', f })).concat(G.map.fund.filter(f => !f.taken).map(f => ({ type: 'fund', f }))).filter(q => Math.hypot(q.f.x - G.map.px, q.f.z - G.map.pz) < r);
   let hT = 0, abgelehnt = 0; function pruefeZiel(now) { if (now - hT < 1200 || !Alltag.an() || !Lauf.frisch || Lauf.zustand !== 'an' || $('modal').classList.contains('open')) return; hT = now; const l = hier(naehe()); if (!l.length || now < abgelehnt) return laufleiste(); if (zuFuss() >= noetig(l[0].f)) { einsammeln(); } else laufleiste(); }
   // Gelaufene Meter und erreichte Ziele auf einmal abholen
-  function einsammeln() { const m = zuFuss(), l = Lauf.frisch ? hier(naehe()).filter(q => m >= noetig(q.f)) : []; G.lauf = { m: 0, roh: 0 }; if (l.length || (G.gang && Math.hypot(G.gang.x - G.map.px, G.gang.z - G.map.pz) < naehe())) { G.gang = null; Lauf.schlafen(); } fertig(m, l); Alltag.chips(); laufleiste(); }
+  function einsammeln() {
+    // Ohne Schrittzähler und mit längerer Lücke weiß die Web-App nicht, wie du hergekommen bist. Dann fragt sie einmal.
+    const L = G.lauf || {}; if ((L.uns || 0) >= 400 && !L.ja) { UI.modal(UI.hero(icon('schritte'), 'blue') + '<h2>Zu Fuß?</h2><p class="t">Dein Handy war zwischendurch aus. Bist du die letzten ' + UI.fmt(L.uns) + ' m gelaufen?</p><button class="btn" id="fja">' + icon('haken') + 'Ja, zu Fuß</button><button class="btn sec2" id="fnein">Nein, gefahren</button>'); $('fja').onclick = () => { L.ja = true; UI.closeModal(); einsammeln(); }; $('fnein').onclick = () => { L.m = Math.max(0, L.m - L.uns); L.uns = 0; save(); UI.closeModal(); laufleiste(); }; return; }
+    const m = zuFuss(), l = Lauf.frisch ? hier(naehe()).filter(q => m >= noetig(q.f)) : []; G.lauf = { m: 0, roh: 0 }; if (l.length) G.map.letzt = { x: l[0].f.x, z: l[0].f.z, t: Date.now(), tag: G.day }; if (l.length || (G.gang && Math.hypot(G.gang.x - G.map.px, G.gang.z - G.map.pz) < naehe())) { G.gang = null; if (!G.runde) Lauf.schlafen(); } if (G.runde) G.runde.funde += l.length; fertig(m, l); Alltag.chips(); laufleiste(); }
   function fertig(m, found) { G.stats.walked += m; G.today.walked += m; const neu = discover(seenPois()), mile = milestones(revealedPct()); save(); target = null; route(null); UI.walkDone(m, found, neu, mile); }
 
   // Anzeige unten auf der Karte: Standort an? Wie weit gelaufen?
@@ -190,11 +193,11 @@ const MapView = (() => {
   }
   const strecke = (a, b, c, d) => Math.round(Math.hypot(c - a, d - b) * 1.3 / 10) * 10; // echte Wege sind etwa 30 % länger als die Luftlinie
   function select(t) {
-    if (walk) return; target = t; t.luft = Math.round(Math.hypot(t.x - G.map.px, t.z - G.map.pz)); t.m = strecke(G.map.px, G.map.pz, t.x, t.z); route(t); folgen = false; UI.targetCard(t);
+    if (walk) return; const wechsel = Alltag.an() && G.gang && ['funk', 'fund'].includes(t.kind) && !(G.gang.kind === t.kind && G.gang.id === t.id); target = t; t.luft = Math.round(Math.hypot(t.x - G.map.px, t.z - G.map.pz)); t.m = strecke(G.map.px, G.map.pz, t.x, t.z); route(t); folgen = false; if (wechsel) Alltag.Weg.wechsel(t); UI.targetCard(t);
     const tun = () => { const a = Geo.zuLL(Math.min(G.map.px, t.x), Math.max(G.map.pz, t.z)), b = Geo.zuLL(Math.max(G.map.px, t.x), Math.min(G.map.pz, t.z)), breit = W >= 900; map.fitBounds([[a.lon, a.lat], [b.lon, b.lat]], { padding: breit ? { left: 80, right: 480, top: 110, bottom: 110 } : { left: 50, right: 50, top: 120, bottom: Math.round(H * 0.52) }, maxZoom: 16.6, minZoom: 9, pitch: 46, duration: 700 }); }; if (bereit) tun(); else wartet.push(tun);
   }
   function deselect() { target = null; if (!walk && bereit) { if (G.gang) route(G.gang); else route(null); } }
-  function go() { if (!target || walk) return; if (Alltag.an()) { if (G.gang) return UI.toast('Du bist schon unterwegs: ' + G.gang.name); return Alltag.Weg.los(target); } simuliert(target); }
+  function go() { if (!target || walk) return; if (Alltag.an()) return Alltag.Weg.los(target); simuliert(target); }
   // Nur im Probier-Modus: Die Figur läuft von selbst
   function simuliert(t) { UI.closeSheet(); target = null; walk = { x0: G.map.px, z0: G.map.pz, x1: t.x, z1: t.z, len: Math.max(1, t.m || 1), k: 0, dauer: 7, name: t.name }; route(t); folgen = true; ziehe(16.4); UI.walkHud(true, walk.len, t.name); laufleiste(); }
   function stopWalk() { if (walk) finishWalk(); }

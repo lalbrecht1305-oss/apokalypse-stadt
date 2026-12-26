@@ -3,12 +3,13 @@ import plistlib, os, subprocess, json, glob, sys
 P = 'ios/App/App/Info.plist'; d = plistlib.load(open(P, 'rb'))
 d.update({
   'CFBundleDisplayName': 'Apo-Stadt', 'CFBundleDevelopmentRegion': 'de', 'ITSAppUsesNonExemptEncryption': False,
-  'NSLocationWhenInUseUsageDescription': 'Damit deine Figur auf der Karte mitläuft und Wege zu Funksprüchen zählen.',
+  'NSLocationWhenInUseUsageDescription': 'Damit deine Figur auf der Karte mitläuft und Wege zu Funksprüchen zählen. Bei gesperrtem Handy nur, solange du einen Weg gestartet hast.',
   'NSMotionUsageDescription': 'Zählt deine Schritte. So bringen nur echte Wege zu Fuß etwas, keine Autofahrten.',
   'NSCameraUsageDescription': 'Für Beweis-Fotos bei Aufgaben. Die Fotos bleiben auf deinem Handy.',
   'NSPhotoLibraryUsageDescription': 'Um ein Foto als Beweis für eine Aufgabe auszuwählen. Es bleibt auf deinem Handy.',
   'NSHealthShareUsageDescription': 'Liest Schritte, Strecke, Stockwerke, Schlaf und Trainings, damit deine Aufgaben von selbst zählen.',
   'NSHealthUpdateUsageDescription': 'Die App schreibt nichts in Health. Apple verlangt diesen Text trotzdem.',
+  'UIBackgroundModes': ['location'],
   'CFBundleURLTypes': [{'CFBundleURLName': 'de.apokalypsestadt.app', 'CFBundleURLSchemes': ['apostadt']}],
   'UIRequiresFullScreen': True, 'UIStatusBarStyle': 'UIStatusBarStyleLightContent', 'UIViewControllerBasedStatusBarAppearance': True,
   'UISupportedInterfaceOrientations': ['UIInterfaceOrientationPortrait'],
