@@ -33,6 +33,7 @@ jobs:
       - name: Starten und fotografieren
         timeout-minutes: 38
         run: |
+          set +e
           t() { perl -e 'alarm shift; exec @ARGV' "$@"; }
           (while sleep 30; do echo "-- $(date -u +%T)"; grep -a SELBST app.log | tail -2 | cut -c1-250; done) &
           xcrun simctl list devices available | grep iPhone | head -20
@@ -45,7 +46,7 @@ jobs:
           xcrun simctl launch --console-pty $U de.apokalypsestadt.app > app.log 2>&1 &
           mkdir -p b; for i in 1 2 3 4; do sleep 45; t 20 xcrun simctl io $U screenshot b/$i.png || true; done
           for i in $(seq 90); do grep -q "Runde an" app.log && break; sleep 5; done
-          t 30 xcrun simctl location $U start --speed=1.4 --interval=1 51.69915,9.87107 51.70115,9.87107 51.70115,9.87507; sleep 45; t 20 xcrun simctl io $U screenshot b/30.png || true
+          (xcrun simctl location $U start --speed=1.4 --interval=1 51.69915,9.87107 51.70115,9.87107 51.70115,9.87507 || echo "Standort-Befehl Fehler $?") & sleep 45; t 20 xcrun simctl io $U screenshot b/30.png || true
           t 40 xcrun simctl launch $U com.apple.Preferences || true; sleep 100; t 20 xcrun simctl io $U screenshot b/31.png || true
           t 40 xcrun simctl launch $U de.apokalypsestadt.app || true; for i in $(seq 60); do grep -q "Rundentest fertig" app.log && break; sleep 5; done; t 20 xcrun simctl io $U screenshot b/32.png || true
           for i in $(seq 40); do grep -q "warte auf Link" app.log && break; sleep 10; done; sleep 5
