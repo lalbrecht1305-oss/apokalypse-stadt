@@ -28,7 +28,7 @@ const City = (() => {
     const d = Math.hypot(x, z), k = Math.min(1, Math.max(0, (d - 19) / 30)); let h = k * k * (5.5 + 4.5 * Math.sin(x * 0.07 + 1.3) * Math.cos(z * 0.06) + 2.2 * Math.sin(x * 0.17 + z * 0.12));
     const road = Math.abs(x) < 4 && z > 0 ? 0.25 : 1; h *= road; const rv = Math.abs(z - RIVER(x)); if (rv < 3.2) h = Math.min(h, -0.75 * (1 - rv / 3.2) + h * (rv / 3.2)); return h;
   }
-  function paintGround() {
+  function paintGround(mal = 0) {
     const S = 2048, span = 34, k = S / span, c = document.createElement('canvas'), m = document.createElement('canvas'); c.width = c.height = S; m.width = m.height = 512; const x = c.getContext('2d'), y = m.getContext('2d'), r = rng(99), P = (a, b) => [(a + span / 2) * k, (b + span / 2) * k];
     x.fillStyle = '#6f7a45'; x.fillRect(0, 0, S, S); y.fillStyle = '#000'; y.fillRect(0, 0, 512, 512);
     for (let i = 0; i < 2600; i++) { const [a, b] = [r() * S, r() * S]; x.globalAlpha = 0.16; x.fillStyle = ['#8a8c4c', '#5d6b38', '#8a7650', '#75683f'][i % 4]; x.beginPath(); x.ellipse(a, b, 10 + r() * 60, 8 + r() * 40, r() * 3, 0, 7); x.fill(); } x.globalAlpha = 1;
@@ -42,7 +42,7 @@ const City = (() => {
     // Maske: wo getreten wird, bleibt weniger Schnee liegen
     const km = 512 / span, M = q => [(q[0] + span / 2) * km, (q[1] + span / 2) * km]; soft(y, ring.map(M), 0.7 * km, '#8a8a8a', 8); paths.forEach(p => soft(y, p.map(M), 1.0 * km, '#e0e0e0', 9)); y.fillStyle = '#e8e8e8'; y.shadowBlur = 12; y.shadowColor = '#fff'; y.beginPath(); y.arc(256, 256, 2.5 * km, 0, 7); y.fill();
     BUILDINGS.forEach(b => { if (b.id === 'stadtmauer') return; const [a, e] = M(b.pos), g = y.createRadialGradient(a, e, 0, a, e, 2.7 * km); g.addColorStop(0, 'rgba(210,210,210,1)'); g.addColorStop(1, 'rgba(120,120,120,0)'); y.fillStyle = g; y.fillRect(0, 0, 512, 512); });
-    const t = new THREE.CanvasTexture(c), tm = new THREE.CanvasTexture(m); t.encoding = THREE.sRGBEncoding; t.anisotropy = 8; return { t, tm, span };
+    let t = Gfx.behalten(c), tm = Gfx.behalten(m); if ((!t || !tm) && mal < 3) return paintGround(mal + 1); if (!t) t = new THREE.CanvasTexture(c); if (!tm) tm = new THREE.CanvasTexture(m); t.encoding = THREE.sRGBEncoding; t.anisotropy = 8; return { t, tm, span };
   }
   function makeGround() {
     const { t, tm, span } = paintGround(), g = new THREE.PlaneGeometry(170, 170, 104, 104); g.rotateX(-Math.PI / 2); const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, hills(p.getX(i), p.getZ(i))); g.computeVertexNormals();

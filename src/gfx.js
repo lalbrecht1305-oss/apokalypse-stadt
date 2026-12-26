@@ -16,9 +16,12 @@ const Gfx = (() => {
 
   // ----- Texturen (hell, werden mit der Farbe multipliziert) -----
   const texCache = {};
+  // iPhones leeren gemalte Bilder manchmal, wenn die Grafik neu startet, dann wäre alles damit schwarz. Darum die Bildpunkte fest behalten und bei leerem Bild nochmal malen.
+  function behalten(c) {
+    try { const w = c.width, h = c.height, d = c.getContext('2d').getImageData(0, 0, w, h).data; let voll = 0; for (let k = 3; k < d.length; k += 4 * 97) if (d[k]) voll++; if (!voll) return null; const t = new THREE.CanvasTexture(c); t.image = { data: new Uint8Array(d.buffer), width: w, height: h }; t.isDataTexture = true; return t; } catch (e) { return new THREE.CanvasTexture(c); }
+  }
   function canvasTex(size, draw, repeat) {
-    const c = document.createElement('canvas'); c.width = c.height = size; const x = c.getContext('2d'); draw(x, size);
-    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.encoding = THREE.sRGBEncoding; t.anisotropy = 4;
+    let c, t = null; for (let i = 0; i < 4 && !t; i++) { c = document.createElement('canvas'); c.width = c.height = size; draw(c.getContext('2d'), size); t = behalten(c); } if (!t) t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.encoding = THREE.sRGBEncoding; t.anisotropy = 4;
     if (repeat) t.repeat.set(repeat, repeat); return t;
   }
   const g = v => { v = Math.max(0, Math.min(255, Math.round(v))); return 'rgb(' + v + ',' + v + ',' + v + ')'; };
@@ -169,5 +172,5 @@ const Gfx = (() => {
       grp.userData.lights = this.lights; grp.userData.smoke = this.smoke; this.dyn.forEach(d => grp.add(d)); return grp;
     }
   }
-  return { U, mat, patch, Builder, canvasTex, softDot, NOISE };
+  return { U, mat, patch, Builder, canvasTex, behalten, softDot, NOISE };
 })();
