@@ -1,4 +1,4 @@
-Apokalypse-Stadt – Quellcode (Stand 25.12.2026, Version 4)
+Apokalypse-Stadt – Quellcode (Stand 26.12.2026, Version 6)
 Repo: https://github.com/lalbrecht1305-oss/apokalypse-stadt  (Zweig main ist immer der neueste Stand)
 Web-App: https://lalbrecht1305-oss.github.io/apokalypse-stadt/
 Handy-Dateien: https://github.com/lalbrecht1305-oss/apokalypse-stadt/releases/tag/test
@@ -11,7 +11,7 @@ So baut man das Spiel neu (für Claude):
    Neue Android-Datei: Zahl in src/app/BAU_ANDROID erhöhen   (.github/workflows/android.yml)
    Test im simulierten iPhone / Android: src/app/SIMULATOR bzw. src/app/EMULATOR erhöhen,
    danach liegen Simulator.zip / Emulator.zip mit Bildern und Mitschrift im Release "test".
-   Gründlicher Android-Test (Android 11, 13, 15, 16, mit Anruf, Neustart, Kamera): src/app/SPERRTEST erhöhen, Ergebnis in Android-<Version>.zip
+   Gründlicher Android-Test (Android 11, 13, 15, 16, mit Anruf, Neustart, Kamera): src/app/SPERRTEST erhöhen (geht auch auf dem Zweig test). Protokolle liegen beim Lauf unter Actions, nicht im Release.
 Reihenfolge der Skripte: reihenfolge.txt. Es gibt keine Module, alles liegt in einem gemeinsamen Skript.
 
 Dateien
@@ -19,9 +19,10 @@ Dateien
 - state.js       Spiellogik: Belohnung, Tagesziel, Verfall, Wünsche, Expeditionen, Fernreise, Tausch, Spielstand, Nebel, TABU (Orte, die nie Ziel sein dürfen)
 - geo.js         Wohnort, Kartenkacheln, echte Ziele rund um den Wohnort, Ortssuche, Umland
 - lauf.js        Live-Standort, Schritte, Autofahr-Schutz
+- fotoki.js      Foto-Prüfung auf dem Handy (TinyCLIP, rechnet in reinem JavaScript im Worker). Modell: daten/foto.bin, neu bauen mit foto_bauen.py, Motive in daten/foto_motive.json
 - ort.js         Wohnort wählen, Laufweite, alten Stand per Code übernehmen
 - geraet.js      Messwerte des Handys (nur in der echten App)
-- app/           bruecke.js (Verbindung zur Handy-Technik), java/Handyzeit.java und Sperre.java (Android: Bildschirmzeit, Handysperre),
+- app/           bruecke.js (Verbindung zur Handy-Technik), java/Handyzeit.java, Sperre.java und Stumm.java (Android: Bildschirmzeit, Handysperre, Mitteilungen stumm),
                  ios_anpassen.py, android_anpassen.py, selbstlauf.js (spielt im Simulator von selbst)
 - api.js         nachgestellte Teile (Mitspieler). Siehe Schnittstellen.md
 - icons.js, gfx.js, models.js, city.js   Symbole, Shader, 3D-Modelle, Stadt-Szene
@@ -33,6 +34,9 @@ Dateien
 
 Tests (export NODE_PATH=<Ordner mit playwright>, vorher bauen; BILDER=ordner legt Bilder ab)
 - test_lauf.js        Autofahr-Schutz: gehen, rennen, Auto, Stau, Rad, gesperrtes Handy
+- test_fussweg.js     Fußwege aus dem echten Leben: Handy in der Tasche, GPS-Sprung, dazu Auto, Stau, Rad
+- test_version6.js    Prüfstufen, Runde, Zielwechsel, Gebäude-Info, Mitteilungen, Foto-Prüfung (FOTOS=Ordner mit Testbildern)
+- bilanz.js           Woher kommt der Fortschritt? Vergleicht zwei Stände: node src/bilanz.js [Ordner mit alten defs.js, state.js]
 - test_karte.js       Karte, Wohnort, alter Spielstand, Funkspruch zu Fuß und mit dem Auto
 - test_alltag.js      echte Tage, Timer, Foto, Wege, zweites Gerät
 - test_tage.js        30 Tage nur mit den Vorschlägen, Gedenkorte
@@ -41,6 +45,11 @@ Tests (export NODE_PATH=<Ordner mit playwright>, vorher bauen; BILDER=ordner leg
 - test_funktionen.js, test_dauer.js   alle Funktionen, offline, 880 Zufallsklicks
 - sim.js              Balance: 4 Spielertypen über 42 Tage
 - probespiel.js       spielt 9 Tage wie ein Neuling und schreibt jeden Bildschirm als Text und Bild mit
+
+Prüfstufen (seit Version 6)
+- pruef in defs.js ist die beste mögliche Stufe. stufeJetzt(t) in state.js sagt, was gerade geht, artVon() womit es zählt, STUFE die Anteile.
+- GEMESSEN 100 %, FOTO 100 %, TIMER 75 % (halbe Punkte, ab 10 Minuten), EHRLICH 50 % (keine Punkte, höchstens 1 fürs Tagesziel).
+- completeTask(id, menge, stufe): Stufe immer mitgeben. aufwerten() macht aus TIMER nachträglich GEMESSEN, wenn Health das Training findet.
 
 Wichtig
 - Zwei Modi: G.echt.an = true (Alltag) oder false (Probieren). Abfragen immer über Alltag.an().

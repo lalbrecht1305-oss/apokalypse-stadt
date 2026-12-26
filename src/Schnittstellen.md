@@ -58,3 +58,8 @@ Einhängepunkte im Spiel: `geraet.js` (Funktion `wert(aufgabe)`), Technik in `ap
 - Einladung: `https://…workers.dev/e/CODE`, öffnet die App über `apostadt://e/CODE` oder die Web-App mit `?e=CODE`. Alternativ Code eintippen.
 - Gespeichert werden Name, Punkte, Spieltag, Aussehen der Stadt, Freundschaften. Kein Wohnort, kein Standort, keine Fotos, keine Messwerte.
 - **Offen:** Punkte kommen vom Handy und werden nicht nachgerechnet, Schummeln geht also. Für den privaten Test ok, vor einer Veröffentlichung ändern.
+
+## Version 6
+- `Lauf.setzeQuelle(q)`: `q.kannHinten` und `q.start(punkt, fehler, hinten)`. `hinten` nur bei gestartetem Weg (G.gang) oder Runde (G.runde).
+- `Geraet.handy`: neu `fremd({von,bis})` (Zeit in anderen Apps), `stumm({minuten})`, `stummInfo()`, `stummAus()`, `stummErlauben()`.
+- `FotoKI.pruefe(aufgabe, bild)` gibt `{ok, sieht}` oder `{fehler}`. Alles auf dem Gerät.
