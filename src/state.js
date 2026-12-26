@@ -72,8 +72,8 @@ function weather(day) {
 }
 
 // ----- Aufgaben-Angebot des Tages: abhängig von Stufe, Wetter und Tag -----
-// Immer dabei: mindestens eine leichte und mindestens eine, die auch ohne Health mehr als ehrlich ist (Foto, Timer oder Runde mit GPS).
-const sicher = t => t.pruef === 'foto' || t.pruef === 'timer' || !!t.tm || t.id === 'spazieren';
+// Immer dabei: mindestens eine leichte und mindestens eine, die auch ohne Health mehr als ehrlich ist (Foto, Timer oder Runde mit GPS). „Erste halbe Stunde ohne Handy“ zählt dafür nicht, die geht nur morgens.
+const sicher = t => t.id === 'morgenfrei' ? false : t.pruef === 'foto' || t.pruef === 'timer' || !!t.tm || t.id === 'spazieren';
 // Welche Prüfstufe ist für diese Aufgabe gerade drin? Im Probier-Modus wird alles nachgestellt.
 function stufeJetzt(t) {
   if (t.pruef !== 'auto' || !(G.echt && G.echt.an)) return t.pruef;
