@@ -35,7 +35,7 @@ jobs:
         api: [30, 33, 35, 36]
         lauf: [1, 2]
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 65
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

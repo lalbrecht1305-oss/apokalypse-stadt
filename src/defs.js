@@ -32,7 +32,7 @@ const TASKS = [
   { id: 'rad', b: 'sportplatz', name: 'Radfahren', typ: 'mess', pruef: 'auto', unit: 'm', min: 2000, max: 30000, step: 500, soft: 8000, rate: 0.025, draussen: true, via: 'Health Connect' },
   { id: 'schritte', b: 'sportplatz', name: 'Schritte sammeln', typ: 'mess', pruef: 'auto', unit: 'Schritte', min: 3000, max: 20000, step: 500, soft: 7000, rate: 0.015, via: 'Schrittzähler' },
   { id: 'workout', b: 'sportplatz', name: 'Workout zuhause', typ: 'mess', pruef: 'auto', unit: 'Min.', min: 10, max: 60, step: 5, rate: 5, innen: true, tm: true, via: 'Fokus-Timer', offen: true },
-  { id: 'seil', b: 'sportplatz', name: 'Seilspringen', typ: 'mess', pruef: 'auto', unit: 'Min.', min: 5, max: 30, step: 1, rate: 8, innen: true, tm: true, via: 'Fokus-Timer', offen: true },
+  { id: 'seil', b: 'sportplatz', name: 'Seilspringen (mit Pausen)', typ: 'mess', pruef: 'auto', unit: 'Min.', min: 10, max: 30, step: 1, rate: 8, innen: true, tm: true, via: 'Fokus-Timer', offen: true },
   { id: 'kniebeugen', b: 'sportplatz', name: '3 × 20 Kniebeugen', typ: 'fest', pruef: 'ehrlich', reward: 30, innen: true, neben: true },
   { id: 'treppe', b: 'sportplatz', name: 'Treppe statt Aufzug (5 Stockwerke)', typ: 'fest', pruef: 'auto', reward: 30, leicht: true, via: 'Schrittzähler (Stockwerke)', neben: true },
   { id: 'spazieren', b: 'sportplatz', name: 'Runde um den Block', typ: 'mess', pruef: 'auto', unit: 'Min.', min: 10, max: 90, step: 5, rate: 3, leicht: true, draussen: true, via: 'GPS + Schrittzähler' },

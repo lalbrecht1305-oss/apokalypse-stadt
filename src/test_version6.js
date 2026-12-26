@@ -9,8 +9,8 @@ ok('Keine AUTO-Schilder mehr',await ev(()=>!/>AUTO</.test(document.getElementByI
 await p.click('#binfo');await w(300);ok('Info zum Gebäude',/Hält ohne Aufgabe/.test(await txt()));await shot('info');await p.click('#mclose');
 ok('Info für alle 8 Gebäude',await ev(()=>BUILDINGS.every(b=>{UI.infoZeigen(b.id);const t=document.getElementById('modalbox').innerText;UI.closeModal();return t.includes(b.name)&&!/undefined|NaN/.test(t)})));
 // Stufen
-const s=await ev(()=>{const o={};for(const [id,m,a] of [['lernen',30,'timer'],['lernen',30,'auto'],['lernen',30,'ehrlich'],['seil',5,'timer'],['kniebeugen',0,'ehrlich'],['zimmer',0,'foto'],['zimmer',0,'ehrlich']])o[id+m+a]=[calcReward(T[id],m,a).total,artVon(T[id],a,m),punkteFuer(T[id],m,artVon(T[id],a,m))];return o});
-ok('Timer 75 %, ehrlich 50 %',Math.abs(s.lernen30timer[0]/s.lernen30auto[0]-.75)<.02&&Math.abs(s.lernen30ehrlich[0]/s.lernen30auto[0]-.5)<.02,s);ok('Timer halbe Punkte, ehrlich keine',Math.abs(s.lernen30timer[2]/s.lernen30auto[2]-.5)<.06&&s.lernen30ehrlich[2]===0);ok('Unter 10 Minuten ist ehrlich',s.seil5timer[1]==='ehrlich');
+const s=await ev(()=>{const o={};for(const [id,m,a] of [['lernen',30,'timer'],['lernen',30,'auto'],['lernen',30,'ehrlich'],['seil',9,'timer'],['kniebeugen',0,'ehrlich'],['zimmer',0,'foto'],['zimmer',0,'ehrlich']])o[id+m+a]=[calcReward(T[id],m,a).total,artVon(T[id],a,m),punkteFuer(T[id],m,artVon(T[id],a,m))];return o});
+ok('Timer 75 %, ehrlich 50 %',Math.abs(s.lernen30timer[0]/s.lernen30auto[0]-.75)<.02&&Math.abs(s.lernen30ehrlich[0]/s.lernen30auto[0]-.5)<.02,s);ok('Timer halbe Punkte, ehrlich keine',Math.abs(s.lernen30timer[2]/s.lernen30auto[2]-.5)<.06&&s.lernen30ehrlich[2]===0);ok('Unter 10 Minuten ist ehrlich',s.seil9timer[1]==='ehrlich');
 // Rücken
 await ev(()=>{UI.openTask('ruecken')});let t=await txt();ok('Rücken: ehrlich, 3 Minuten, kein Regler',/EHRLICH/.test(t)&&/3 Minuten/.test(t)&&!await p.$('#sl'),t.slice(0,160));await shot('ruecken');await p.click('#cancel');
 // Workout ohne Health
