@@ -20,7 +20,7 @@ async function schrittErlaubnis() { try { const p = await Pedometer.requestPermi
 
 // Live-Standort mit echten Schritten für den Autofahr-Schutz.
 // hinten = true: läuft auch bei gesperrtem Handy weiter (nur während eines Weges). Punkte, die das Spiel im Schlaf verpasst, liest es danach nach. Alles bleibt auf dem Gerät.
-let kette = Promise.resolve(), hintenAn = false, letztT = 0, stopT = 0, melden = null, liest = false;
+let kette = Promise.resolve(), zaehler = Promise.resolve(), hintenAn = false, letztT = 0, stopT = 0, melden = null, liest = false;
 async function nachlesen() {
   if (!hintenAn || !melden || liest) return; liest = true;
   try {
@@ -39,13 +39,14 @@ const quelle = {
   async an(punkt, fehler, hinten) {
     try {
       const r = await Geolocation.requestPermissions(); if (r.location === 'denied' && r.coarseLocation !== 'granted') return fehler({ code: 1 });
-      let hat = false, kennt = false; try {
+      // Schrittzähler nebenher starten: Der Standort soll nicht warten, bis die Frage nach „Bewegung und Fitness“ beantwortet ist
+      let hat = false, kennt = false; zaehler = (async () => { try {
         await schrittErlaubnis(); if (motion) {
           await Pedometer.removeAllListeners(); // War der Zähler kurz aus, holt das iPhone die Schritte dazwischen nach. Android kann das nicht, dann entscheidet das Tempo.
           if (stopT && Date.now() - stopT < 72e5) { if (ios) try { const m = await mitFrist(Pedometer.getMeasurement({ start: stopT, end: Date.now() }), 4000); schritte += m.numberOfSteps || 0; kennt = true; } catch (e) { } } else kennt = true;
           basis = schritte; await Pedometer.addListener('measurement', e => { hat = true; schritte = basis + (e.numberOfSteps || 0); }); await Pedometer.startMeasurementUpdates();
         }
-      } catch (e) { }
+      } catch (e) { } })();
       const von = Date.now(); let erster = true; melden = (p, s) => { const q = { lat: p.latitude, lon: p.longitude, acc: p.accuracy, t: p.time || p.t || Date.now() }; if (q.t < letztT) return; letztT = q.t; if (hat || s !== undefined || (motion && ios && Date.now() - von > 20000)) { q.schritte = s === undefined ? schritte : s; q.nativ = !erster || kennt; } erster = false; punkt(q); };
       if (hinten) try {
         if (android) await LocalNotifications.requestPermissions().catch(() => { }); letztT = Date.now(); await Hinten.clearLocationLog({}).catch(() => { });
@@ -58,7 +59,7 @@ const quelle = {
       });
     } catch (e) { fehler({ code: /denied/i.test(String(e.message)) ? 1 : 2 }); }
   },
-  async aus() { const w = watch, h = hintenAn; watch = null; hintenAn = false; stopT = Date.now(); try { if (h) { await Hinten.stop(); await Hinten.clearLocationLog({}); } if (w) await Geolocation.clearWatch({ id: w }); await Pedometer.stopMeasurementUpdates(); await Pedometer.removeAllListeners(); } catch (e) { } },
+  async aus() { const w = watch, h = hintenAn; watch = null; hintenAn = false; stopT = Date.now(); try { await mitFrist(zaehler, 4000).catch(() => { }); if (h) { await Hinten.stop(); await Hinten.clearLocationLog({}); } if (w) await Geolocation.clearWatch({ id: w }); await Pedometer.stopMeasurementUpdates(); await Pedometer.removeAllListeners(); } catch (e) { } },
 };
 
 const summe = async (typ, von, bis) => { const r = await mitFrist(Health.queryAggregated({ dataType: typ, startDate: von.toISOString(), endDate: bis.toISOString(), bucket: 'day', aggregation: 'sum' }), 8000); return (r.samples || []).reduce((a, s) => a + (s.value || 0), 0); };

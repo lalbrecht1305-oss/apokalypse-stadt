@@ -337,7 +337,7 @@ function mapNewDay(ev) {
       if (pois.length) {
       const q = pois[Math.floor(r() * pois.length)], p = q.p, frist = q.d > 650 ? 2 : 1;
       G.map.funk.push({ id: ++G.map.funkSeq, poi: p.n, x: p.x, z: p.z, surv: sv.id, until: G.day + frist + Math.floor(r() * 2) });
-      ev.push({ g: 'funk', k: 'info', t: 'Neuer Funkspruch: ' + sv.name + ' (' + sv.rolle + ') sendet von hier: ' + p.n + '.', ic: 'funk' });
+      ev.push({ g: 'funk', k: 'info', t: ((G.map.kennt || []).includes(sv.id) ? 'Neuer Ort: ' : 'Neuer Funkspruch: ') + sv.name + ' (' + sv.rolle + ') sendet von hier: ' + p.n + '.', ic: 'funk' });
       }
     }
   }

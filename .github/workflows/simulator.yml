@@ -43,14 +43,14 @@ jobs:
           xcrun simctl location $U set 51.69915,9.87107
           xcrun simctl privacy $U grant location de.apokalypsestadt.app; xcrun simctl privacy $U grant motion de.apokalypsestadt.app || true
           xcrun simctl launch --console-pty $U de.apokalypsestadt.app > app.log 2>&1 &
-          mkdir -p b; for i in 1 2 3 4 5 6 7 8 9 10 11 12; do sleep 25; t 20 xcrun simctl io $U screenshot b/$i.png || true; done
+          mkdir -p b; for i in 1 2 3 4; do sleep 45; t 20 xcrun simctl io $U screenshot b/$i.png || true; done
+          for i in $(seq 90); do grep -q "Runde an" app.log && break; sleep 5; done
+          t 30 xcrun simctl location $U start --speed=1.4 --interval=1 51.69915,9.87107 51.70115,9.87107 51.70115,9.87507; sleep 45; t 20 xcrun simctl io $U screenshot b/30.png || true
+          t 40 xcrun simctl launch $U com.apple.Preferences || true; sleep 100; t 20 xcrun simctl io $U screenshot b/31.png || true
+          t 40 xcrun simctl launch $U de.apokalypsestadt.app || true; for i in $(seq 60); do grep -q "Rundentest fertig" app.log && break; sleep 5; done; t 20 xcrun simctl io $U screenshot b/32.png || true
           for i in $(seq 40); do grep -q "warte auf Link" app.log && break; sleep 10; done; sleep 5
           S=https://apokalypse-stadt.lalbrecht1305.workers.dev; R=$(curl -s -m 30 -X POST $S/neu -d '{"name":"TestA"}'); C=$(echo "$R" | python3 -c "import json,sys;print(json.load(sys.stdin)['code'])"); K=$(echo "$R" | python3 -c "import json,sys;print(json.load(sys.stdin)['key'])")
           echo "oeffne Link"; t 60 xcrun simctl openurl $U "apostadt://e/$C" || echo "openurl haengt"; for i in 20 21 22 23 24 25 26; do sleep 10; t 20 xcrun simctl io $U screenshot b/$i.png || true; done
-          for i in $(seq 30); do grep -q "Runde an" app.log && break; sleep 5; done
-          t 30 xcrun simctl location $U start --speed=1.4 --interval=1 51.69915,9.87107 51.70115,9.87107 51.70115,9.87507; sleep 45; t 20 xcrun simctl io $U screenshot b/30.png || true
-          t 40 xcrun simctl launch $U com.apple.Preferences || true; sleep 100; t 20 xcrun simctl io $U screenshot b/31.png || true
-          t 40 xcrun simctl launch $U de.apokalypsestadt.app || true; for i in $(seq 30); do grep -q "Rundentest fertig" app.log && break; sleep 5; done; t 20 xcrun simctl io $U screenshot b/32.png || true
           curl -s -m 30 -X POST $S/loeschen -d "{\"key\":\"$K\"}"
           tail -90 app.log
       - if: always()

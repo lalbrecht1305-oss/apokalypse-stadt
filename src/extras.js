@@ -87,7 +87,7 @@ const Focus = (() => {
   }
   // Android sieht, ob man währenddessen in anderen Apps war. Bei Aufgaben wie Lernen oder Lesen pausiert der Timer so lange. Handy sperren ist immer ok.
   const fremd = { laeuft: false, async pruefen() {
-    const q = G && G.timer; if (!q || (T[q.t] || {}).offen || !Alltag.an() || !Geraet.handy || !Geraet.handy.fremd || fremd.laeuft) return; fremd.laeuft = true; setTimeout(() => { fremd.laeuft = false; }, 3000);
+    const q = G && G.timer; if (!q || q.sperre || (T[q.t] || {}).offen || !Alltag.an() || !Geraet.handy || !Geraet.handy.fremd || fremd.laeuft) return; fremd.laeuft = true; setTimeout(() => { fremd.laeuft = false; }, 3000);
     try { const jetztT = Date.now(), f = await Geraet.handy.fremd({ von: q.geprueft || q.start, bis: Math.min(jetztT, q.end) }); if (G.timer === q && f.erlaubt) { q.geprueft = jetztT; if (f.ms > 15000) { q.end += f.ms; q.pause = (q.pause || 0) + f.ms; Geraet.melde(1, 'Zeit ist um!', T[q.t].name + ' geschafft. Hol dir deine Belohnung ab.', q.end); UI.toast('Du warst ' + (f.ms < 9e4 ? 'kurz' : Math.round(f.ms / 6e4) + ' Minuten') + ' in anderen Apps. So lange hat der Timer pausiert.'); } save(); } } catch (e) { } fremd.laeuft = false; tick();
   } };
   document.addEventListener('visibilitychange', () => { if (!document.hidden && G && G.timer) { wachhalten(); fremd.pruefen(); tick(); } });
@@ -128,7 +128,7 @@ const Timelapse = (() => {
 
 // Saison-Pass: kostenlose Spur mit Belohnungen, Premium-Spur nur Kosmetik
 const Pass = (() => {
-  const STEP = 400, MAX = 20; // passt zu einer Saison: normaler Spieler schafft Stufe 20 kurz vor Schluss
+  const STEP = 300, MAX = 20; // passt zu einer Saison: mit 3 Aufgaben am Tag schafft man Stufe 20 kurz vor Schluss
   const FREE = [{ holz: 80 }, { stein: 80 }, { schrott: 3 }, { holz: 60, stein: 60 }, { schrott: 5 }];
   const PREMIUM_ALT = ['Rostiges Blechdach', 'Graffiti-Mauer', 'Lichterkette', 'Neon-Schild „Moringen“', 'Schrott-Statue', 'Wachhund', 'Funkturm in Gold', 'Schnee-Skin', 'Lagerfeuer XL', 'Motorrad vor dem Haus', 'Kupferdach', 'Bunte Fensterläden', 'Fackeln am Tor', 'Fahne mit Stadtwappen', 'Alter Brunnen', 'Stadtkatze', 'Leuchtturm-Lampe', 'Polarlicht am Himmel', 'Badefass mit Dampf', 'Goldene Stadtmauer'], premium = i => PREMIUM_ALT[i % PREMIUM_ALT.length].replace('Moringen', G.heim ? G.heim.name : 'Deine Stadt');
   function xp() { return G.stats.tasks * 20 + G.verifiedPoints; }
